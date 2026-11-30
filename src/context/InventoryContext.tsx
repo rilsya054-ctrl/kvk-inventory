@@ -794,6 +794,9 @@ export const InventoryProvider: React.FC<{ children: React.ReactNode }> = ({ chi
   const addUserAccount = async (
     accountData: Omit<UserAccount, 'id' | 'registeredAt'> & { pin: string }
   ): Promise<{ success: boolean; message?: string }> => {
+    if (!user || user.role !== 'Ketua Bengkel') {
+      return { success: false, message: 'Hanya Ketua Bengkel boleh menambah ahli bengkel.' };
+    }
     const trimmed = accountData.name.trim();
     if (!trimmed) return { success: false, message: 'Sila masukkan nama penuh ahli.' };
     if (!/^\d{4}$/.test(accountData.pin)) return { success: false, message: 'PIN mestilah 4 digit nombor.' };
@@ -841,6 +844,7 @@ export const InventoryProvider: React.FC<{ children: React.ReactNode }> = ({ chi
   };
 
   const updateUserPin = async (id: string, newPin: string) => {
+    if (!user || user.role !== 'Ketua Bengkel') return;
     if (!isSupabaseConfigured) return;
     const { data, error } = await supabase.rpc('update_kv_member_pin', {
       p_target_id: id,
@@ -857,6 +861,7 @@ export const InventoryProvider: React.FC<{ children: React.ReactNode }> = ({ chi
   };
 
   const deleteUserAccount = async (id: string) => {
+    if (!user || user.role !== 'Ketua Bengkel') return;
     if (isSupabaseConfigured) {
       const { error } = await supabase
         .from('kv_user_accounts')
@@ -871,6 +876,7 @@ export const InventoryProvider: React.FC<{ children: React.ReactNode }> = ({ chi
   };
 
   const updateOrgSettings = (newSettings: Partial<OrganizationSettings>) => {
+    if (!user || user.role !== 'Ketua Bengkel') return;
     setOrgSettings(prev => {
       const next = { ...prev, ...newSettings };
       if (isSupabaseConfigured) {
@@ -973,9 +979,10 @@ export const InventoryProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     }
   };
 
-  // Inventory CRUD
+  // Inventory CRUD (Ketua Bengkel & PIC only)
   const addItem = (newItemData: Omit<InventoryItem, 'id' | 'store' | 'workshop' | 'totalQuantity'> & { totalQuantity?: number }) => {
     if (!user || !user.selectedStore) return;
+    if (user.role !== 'Ketua Bengkel' && user.role !== 'PIC') return;
     const newItem: InventoryItem = {
       ...newItemData,
       id: generateId(),
@@ -999,6 +1006,7 @@ export const InventoryProvider: React.FC<{ children: React.ReactNode }> = ({ chi
   };
 
   const updateItem = (updatedItem: InventoryItem, oldQuantity?: number) => {
+    if (!user || (user.role !== 'Ketua Bengkel' && user.role !== 'PIC')) return;
     setItems(prev => prev.map(item => (item.id === updatedItem.id ? updatedItem : item)));
     if (isSupabaseConfigured) {
       supabase.from('kv_inventory_items').upsert(mapItemToDb(updatedItem), { onConflict: 'id' }).then(({ error }) => {
@@ -1026,6 +1034,7 @@ export const InventoryProvider: React.FC<{ children: React.ReactNode }> = ({ chi
   };
 
   const deleteItem = (id: string, catatan?: string) => {
+    if (!user || (user.role !== 'Ketua Bengkel' && user.role !== 'PIC')) return;
     const itemToDelete = items.find(i => i.id === id);
     if (!itemToDelete) return;
     setItems(prev => prev.filter(item => item.id !== id));
@@ -1083,6 +1092,7 @@ export const InventoryProvider: React.FC<{ children: React.ReactNode }> = ({ chi
   };
 
   const approveTransaction = (id: string) => {
+    if (!user || (user.role !== 'Ketua Bengkel' && user.role !== 'PIC')) return;
     const transaction = transactions.find(t => t.id === id);
     if (!transaction) return;
 
@@ -1148,6 +1158,7 @@ export const InventoryProvider: React.FC<{ children: React.ReactNode }> = ({ chi
   };
 
   const rejectTransaction = (id: string) => {
+    if (!user || (user.role !== 'Ketua Bengkel' && user.role !== 'PIC')) return;
     const transaction = transactions.find(t => t.id === id);
     if (!transaction) return;
 
@@ -1169,6 +1180,7 @@ export const InventoryProvider: React.FC<{ children: React.ReactNode }> = ({ chi
   };
 
   const returnItems = (id: string) => {
+    if (!user || (user.role !== 'Ketua Bengkel' && user.role !== 'PIC')) return;
     const transaction = transactions.find(t => t.id === id);
     if (!transaction) return;
 
@@ -1227,7 +1239,7 @@ export const InventoryProvider: React.FC<{ children: React.ReactNode }> = ({ chi
   };
 
   const transferStock = (sourceItemId: string, targetStore: string, quantity: number, catatan?: string) => {
-    if (!user) return;
+    if (!user || user.role !== 'Ketua Bengkel') return;
 
     setItems(prev => {
       const source = prev.find(i => i.id === sourceItemId);
@@ -1309,7 +1321,7 @@ export const InventoryProvider: React.FC<{ children: React.ReactNode }> = ({ chi
 
   // ── PIC: Hantar Permohonan Pindahan (tiada potongan stok) ────────────────
   const requestTransfer = (sourceItemId: string, targetStore: string, quantity: number, catatan?: string) => {
-    if (!user) return;
+    if (!user || (user.role !== 'Ketua Bengkel' && user.role !== 'PIC')) return;
     const source = items.find(i => i.id === sourceItemId);
     if (!source || quantity <= 0 || quantity > source.quantity) return;
 
@@ -1377,7 +1389,7 @@ export const InventoryProvider: React.FC<{ children: React.ReactNode }> = ({ chi
 
   // ── Ketua Bengkel: Luluskan Permohonan Pindahan ───────────────────────────
   const approveTransfer = (transferId: string) => {
-    if (!user) return;
+    if (!user || user.role !== 'Ketua Bengkel') return;
     const transfer = pendingTransfers.find(t => t.id === transferId);
     if (!transfer || transfer.status !== 'Menunggu Kelulusan') return;
 
@@ -1428,7 +1440,7 @@ export const InventoryProvider: React.FC<{ children: React.ReactNode }> = ({ chi
 
   // ── Ketua Bengkel: Tolak Permohonan Pindahan ─────────────────────────────
   const rejectTransfer = (transferId: string) => {
-    if (!user) return;
+    if (!user || user.role !== 'Ketua Bengkel') return;
     const transfer = pendingTransfers.find(t => t.id === transferId);
     if (!transfer) return;
     setPendingTransfers(prev =>

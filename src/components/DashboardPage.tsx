@@ -144,9 +144,9 @@ export const DashboardPage: React.FC = () => {
   const [activeTab, setActiveTab] = useState<TabType>('dashboard');
   const [searchTerm, setSearchTerm] = useState('');
 
-  // Settings Page States
+  // Settings Page States (only Ketua Bengkel can edit organization settings)
   const [settingsTab, setSettingsTab] = useState<'organisasi' | 'peribadi'>(() =>
-    user?.role === 'Pensyarah' ? 'peribadi' : 'organisasi'
+    user?.role === 'Ketua Bengkel' ? 'organisasi' : 'peribadi'
   );
 
   const [orgKvName, setOrgKvName] = useState(orgSettings?.kvName || '');
@@ -177,7 +177,7 @@ export const DashboardPage: React.FC = () => {
     if (user) {
       setProfileName(user.name || '');
       setProfileAvatarUrl(user.avatarUrl || '');
-      if (user.role === 'Pensyarah' && settingsTab === 'organisasi') {
+      if (user.role !== 'Ketua Bengkel' && settingsTab === 'organisasi') {
         setSettingsTab('peribadi');
       }
     }
@@ -3214,19 +3214,21 @@ export const DashboardPage: React.FC = () => {
                 </p>
               </div>
 
-              <button
-                type="button"
-                className="btn btn-primary"
-                onClick={() => {
-                  setNewMemberName('');
-                  setNewMemberRole('Pensyarah');
-                  setNewMemberPin('1234');
-                  setIsAddMemberModalOpen(true);
-                }}
-                style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', fontWeight: 600 }}
-              >
-                <span>➕</span> Tambah Ahli Baru
-              </button>
+              {user.role === 'Ketua Bengkel' && (
+                <button
+                  type="button"
+                  className="btn btn-primary"
+                  onClick={() => {
+                    setNewMemberName('');
+                    setNewMemberRole('Pensyarah');
+                    setNewMemberPin('1234');
+                    setIsAddMemberModalOpen(true);
+                  }}
+                  style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', fontWeight: 600 }}
+                >
+                  <span>➕</span> Tambah Ahli Baru
+                </button>
+              )}
             </div>
 
             {/* Filter Bar */}
@@ -3440,53 +3442,57 @@ export const DashboardPage: React.FC = () => {
                               {formattedDate}
                             </td>
                             <td data-label="Tindakan" style={{ textAlign: 'center', padding: '0.9rem 1rem' }}>
-                              <div style={{ display: 'inline-flex', gap: '0.5rem', alignItems: 'center', justifyContent: 'center' }}>
-                                <button
-                                  type="button"
-                                  className="btn btn-secondary"
-                                  onClick={() => {
-                                    setEditingMember(member);
-                                    setEditMemberPin('');
-                                  }}
-                                  style={{
-                                    padding: '0.35rem 0.75rem',
-                                    fontSize: '0.8rem',
-                                    display: 'inline-flex',
-                                    alignItems: 'center',
-                                    gap: '0.35rem',
-                                    borderColor: 'rgba(234, 179, 8, 0.3)',
-                                    color: '#facc15'
-                                  }}
-                                  title="Tukar Kod PIN 4-Digit"
-                                >
-                                  🔑 Tukar PIN
-                                </button>
-                                <button
-                                  type="button"
-                                  className="btn btn-secondary"
-                                  onClick={() => {
-                                    if (isCurrentLoggedInUser) {
-                                      alert('Anda tidak boleh memadam akaun diri sendiri yang sedang digunakan!');
-                                      return;
-                                    }
-                                    if (window.confirm(`Adakah anda pasti mahu memadam akaun ${member.name}?`)) {
-                                      deleteUserAccount(member.id);
-                                    }
-                                  }}
-                                  style={{
-                                    padding: '0.35rem 0.75rem',
-                                    fontSize: '0.8rem',
-                                    display: 'inline-flex',
-                                    alignItems: 'center',
-                                    gap: '0.35rem',
-                                    borderColor: 'rgba(239, 68, 68, 0.3)',
-                                    color: '#f87171'
-                                  }}
-                                  title="Padam Akaun Ahli"
-                                >
-                                  🗑️ Padam
-                                </button>
-                              </div>
+                              {user.role === 'Ketua Bengkel' ? (
+                                <div style={{ display: 'inline-flex', gap: '0.5rem', alignItems: 'center', justifyContent: 'center' }}>
+                                  <button
+                                    type="button"
+                                    className="btn btn-secondary"
+                                    onClick={() => {
+                                      setEditingMember(member);
+                                      setEditMemberPin('');
+                                    }}
+                                    style={{
+                                      padding: '0.35rem 0.75rem',
+                                      fontSize: '0.8rem',
+                                      display: 'inline-flex',
+                                      alignItems: 'center',
+                                      gap: '0.35rem',
+                                      borderColor: 'rgba(234, 179, 8, 0.3)',
+                                      color: '#facc15'
+                                    }}
+                                    title="Tukar Kod PIN 4-Digit"
+                                  >
+                                    🔑 Tukar PIN
+                                  </button>
+                                  <button
+                                    type="button"
+                                    className="btn btn-secondary"
+                                    onClick={() => {
+                                      if (isCurrentLoggedInUser) {
+                                        alert('Anda tidak boleh memadam akaun diri sendiri yang sedang digunakan!');
+                                        return;
+                                      }
+                                      if (window.confirm(`Adakah anda pasti mahu memadam akaun ${member.name}?`)) {
+                                        deleteUserAccount(member.id);
+                                      }
+                                    }}
+                                    style={{
+                                      padding: '0.35rem 0.75rem',
+                                      fontSize: '0.8rem',
+                                      display: 'inline-flex',
+                                      alignItems: 'center',
+                                      gap: '0.35rem',
+                                      borderColor: 'rgba(239, 68, 68, 0.3)',
+                                      color: '#f87171'
+                                    }}
+                                    title="Padam Akaun Ahli"
+                                  >
+                                    🗑️ Padam
+                                  </button>
+                                </div>
+                              ) : (
+                                <span style={{ fontSize: '0.78rem', color: 'var(--text-secondary)' }}>Paparan Sahaja</span>
+                              )}
                             </td>
                           </tr>
                         );
@@ -3524,7 +3530,7 @@ export const DashboardPage: React.FC = () => {
 
             {/* Navigation Tabs */}
             <div style={{ display: 'flex', gap: '0.75rem', marginBottom: '2rem', borderBottom: '1px solid var(--card-border)', paddingBottom: '0.75rem' }}>
-              {(user.role === 'Ketua Bengkel' || user.role === 'PIC') && (
+              {user.role === 'Ketua Bengkel' && (
                 <button
                   type="button"
                   onClick={() => setSettingsTab('organisasi')}
@@ -3569,7 +3575,7 @@ export const DashboardPage: React.FC = () => {
             </div>
 
             {/* TAB 1: MAKLUMAT ORGANISASI & BENGKEL */}
-            {settingsTab === 'organisasi' && (user.role === 'Ketua Bengkel' || user.role === 'PIC') && (
+            {settingsTab === 'organisasi' && user.role === 'Ketua Bengkel' && (
               <form
                 onSubmit={(e) => {
                   e.preventDefault();
