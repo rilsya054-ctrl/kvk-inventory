@@ -1402,7 +1402,7 @@ export const InventoryProvider: React.FC<{ children: React.ReactNode }> = ({ chi
   const requestTransfer = (sourceItemId: string, targetStore: string, quantity: number, catatan?: string) => {
     if (!user || (user.role !== 'Ketua Bengkel' && user.role !== 'PIC')) return;
     const source = items.find(i => i.id === sourceItemId);
-    if (!source || quantity <= 0 || quantity > source.quantity) return;
+    if (!source || source.workshop !== user.workshop || quantity <= 0 || quantity > source.quantity) return;
 
     const now = new Date();
     const timestamp =
@@ -1429,7 +1429,11 @@ export const InventoryProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     setPendingTransfers(prev => [transfer, ...prev]);
     if (isSupabaseConfigured) {
       supabase.from('kv_pending_transfers').insert(mapPendingTransferToDb(transfer)).then(({ error }) => {
-        if (error) console.error('[Supabase] Pending transfer insert error:', error.message);
+        if (error) {
+          console.error('[Supabase] Pending transfer insert error:', error.message);
+          setPendingTransfers(prev => prev.filter(t => t.id !== transfer.id));
+          alert(`Gagal menghantar permohonan pindahan: ${error.message}`);
+        }
       });
     }
 
@@ -1470,7 +1474,7 @@ export const InventoryProvider: React.FC<{ children: React.ReactNode }> = ({ chi
   const approveTransfer = (transferId: string) => {
     if (!user || user.role !== 'Ketua Bengkel') return;
     const transfer = pendingTransfers.find(t => t.id === transferId);
-    if (!transfer || transfer.status !== 'Menunggu Kelulusan') return;
+    if (!transfer || transfer.workshop !== user.workshop || transfer.status !== 'Menunggu Kelulusan') return;
 
     // Execute the actual stock transfer
     transferStock(transfer.sourceItemId, transfer.targetStore, transfer.quantity, transfer.catatan);
@@ -1480,9 +1484,17 @@ export const InventoryProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       prev.map(t => t.id === transferId ? { ...t, status: 'Diluluskan' } : t)
     );
     if (isSupabaseConfigured) {
-      supabase.from('kv_pending_transfers').update({ status: 'Diluluskan' }).eq('id', transferId).then(({ error }) => {
-        if (error) console.error('[Supabase] Approve transfer error:', error.message);
-      });
+      supabase
+        .from('kv_pending_transfers')
+        .update({ status: 'Diluluskan' })
+        .eq('id', transferId)
+        .eq('workshop', user.workshop)
+        .then(({ error }) => {
+          if (error) {
+            console.error('[Supabase] Approve transfer error:', error.message);
+            syncAllFromSupabase();
+          }
+        });
     }
 
     // Update audit log pendingStatus
@@ -1501,6 +1513,7 @@ export const InventoryProvider: React.FC<{ children: React.ReactNode }> = ({ chi
         .from('kv_audit_logs')
         .update({ pending_status: 'Diluluskan' })
         .eq('type', 'PINDAH')
+        .eq('workshop', user.workshop)
         .eq('store', transfer.sourceStore)
         .eq('target_store', transfer.targetStore)
         .eq('pending_status', 'Menunggu Kelulusan')
@@ -1521,14 +1534,22 @@ export const InventoryProvider: React.FC<{ children: React.ReactNode }> = ({ chi
   const rejectTransfer = (transferId: string) => {
     if (!user || user.role !== 'Ketua Bengkel') return;
     const transfer = pendingTransfers.find(t => t.id === transferId);
-    if (!transfer) return;
+    if (!transfer || transfer.workshop !== user.workshop || transfer.status !== 'Menunggu Kelulusan') return;
     setPendingTransfers(prev =>
       prev.map(t => t.id === transferId ? { ...t, status: 'Ditolak' } : t)
     );
     if (isSupabaseConfigured) {
-      supabase.from('kv_pending_transfers').update({ status: 'Ditolak' }).eq('id', transferId).then(({ error }) => {
-        if (error) console.error('[Supabase] Reject transfer error:', error.message);
-      });
+      supabase
+        .from('kv_pending_transfers')
+        .update({ status: 'Ditolak' })
+        .eq('id', transferId)
+        .eq('workshop', user.workshop)
+        .then(({ error }) => {
+          if (error) {
+            console.error('[Supabase] Reject transfer error:', error.message);
+            syncAllFromSupabase();
+          }
+        });
     }
     addNotification(
       `[PINDAHAN DITOLAK] Permohonan pindahan "${transfer.sourceItemName}" daripada ${transfer.sourceStore} → ${transfer.targetStore} telah ditolak.`,
