@@ -993,7 +993,11 @@ export const InventoryProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     setItems(prev => [...prev, newItem]);
     if (isSupabaseConfigured) {
       supabase.from('kv_inventory_items').insert(mapItemToDb(newItem)).then(({ error }) => {
-        if (error) console.error('[Supabase] Item insert error:', error.message);
+        if (error) {
+          console.error('[Supabase] Item insert error:', error.message);
+          setItems(prev => prev.filter(i => i.id !== newItem.id));
+          alert(`Gagal menyimpan barang ke pangkalan data: ${error.message}`);
+        }
       });
     }
     addNotification(
@@ -1007,11 +1011,26 @@ export const InventoryProvider: React.FC<{ children: React.ReactNode }> = ({ chi
 
   const updateItem = (updatedItem: InventoryItem, oldQuantity?: number) => {
     if (!user || (user.role !== 'Ketua Bengkel' && user.role !== 'PIC')) return;
+    if (updatedItem.workshop !== user.workshop) return;
+    const previousItem = items.find(item => item.id === updatedItem.id);
     setItems(prev => prev.map(item => (item.id === updatedItem.id ? updatedItem : item)));
     if (isSupabaseConfigured) {
-      supabase.from('kv_inventory_items').upsert(mapItemToDb(updatedItem), { onConflict: 'id' }).then(({ error }) => {
-        if (error) console.error('[Supabase] Item update error:', error.message);
-      });
+      supabase
+        .from('kv_inventory_items')
+        .update(mapItemToDb(updatedItem))
+        .eq('id', updatedItem.id)
+        .eq('workshop', user.workshop)
+        .then(({ error }) => {
+          if (error) {
+            console.error('[Supabase] Item update error:', error.message);
+            if (previousItem) {
+              setItems(prev => prev.map(item => (item.id === updatedItem.id ? previousItem : item)));
+            } else {
+              syncAllFromSupabase();
+            }
+            alert(`Gagal mengemaskini barang di pangkalan data: ${error.message}`);
+          }
+        });
     }
 
     // Check for low stock notification
@@ -1036,12 +1055,21 @@ export const InventoryProvider: React.FC<{ children: React.ReactNode }> = ({ chi
   const deleteItem = (id: string, catatan?: string) => {
     if (!user || (user.role !== 'Ketua Bengkel' && user.role !== 'PIC')) return;
     const itemToDelete = items.find(i => i.id === id);
-    if (!itemToDelete) return;
+    if (!itemToDelete || itemToDelete.workshop !== user.workshop) return;
     setItems(prev => prev.filter(item => item.id !== id));
     if (isSupabaseConfigured) {
-      supabase.from('kv_inventory_items').delete().eq('id', id).then(({ error }) => {
-        if (error) console.error('[Supabase] Item delete error:', error.message);
-      });
+      supabase
+        .from('kv_inventory_items')
+        .delete()
+        .eq('id', id)
+        .eq('workshop', user.workshop)
+        .then(({ error }) => {
+          if (error) {
+            console.error('[Supabase] Item delete error:', error.message);
+            setItems(prev => [...prev, itemToDelete]);
+            alert(`Gagal memadam barang di pangkalan data: ${error.message}`);
+          }
+        });
     }
     addNotification(
       `[PADAM] ${user?.name || 'Sistem'} memadam barang "${itemToDelete.name}" daripada ${itemToDelete.store}.`,
@@ -1241,68 +1269,75 @@ export const InventoryProvider: React.FC<{ children: React.ReactNode }> = ({ chi
   const transferStock = (sourceItemId: string, targetStore: string, quantity: number, catatan?: string) => {
     if (!user || user.role !== 'Ketua Bengkel') return;
 
-    setItems(prev => {
-      const source = prev.find(i => i.id === sourceItemId);
-      if (!source || quantity <= 0 || quantity > source.quantity) return prev;
+    const source = items.find(i => i.id === sourceItemId);
+    if (!source || source.workshop !== user.workshop || quantity <= 0 || quantity > source.quantity) return;
 
-      // 1. Deduct from source — ONLY reduce `quantity` (baki), `totalQuantity` (jumlah asal) KEKAL
-      const updatedSource: InventoryItem = {
-        ...source,
-        quantity: Math.max(0, source.quantity - quantity),
-        // totalQuantity (jumlah/kapasiti) KEKAL TIDAK BERUBAH di stor asal
+    // 1. Deduct from source — ONLY reduce `quantity` (baki), `totalQuantity` (jumlah asal) KEKAL
+    const updatedSource: InventoryItem = {
+      ...source,
+      quantity: Math.max(0, source.quantity - quantity),
+    };
+
+    // 2. Try to find existing matching item in target store (same SKU)
+    const existingTarget = items.find(
+      i => i.store === targetStore && i.workshop === source.workshop && i.sku === source.sku
+    );
+
+    if (existingTarget) {
+      const newQuantity = existingTarget.quantity + quantity;
+      const newTotalQuantity = Math.max(existingTarget.totalQuantity + quantity, newQuantity);
+      const updatedTarget: InventoryItem = {
+        ...existingTarget,
+        quantity: newQuantity,
+        totalQuantity: newTotalQuantity,
       };
 
-      // 2. Try to find existing matching item in target store (same SKU)
-      const existingTarget = prev.find(
-        i => i.store === targetStore && i.workshop === source.workshop && i.sku === source.sku
-      );
-
-      let nextItems: InventoryItem[];
-      if (existingTarget) {
-        // Upsert: Tambah baki (quantity) & selaraskan jumlah (totalQuantity) supaya totalQuantity >= quantity
-        const newQuantity = existingTarget.quantity + quantity;
-        const newTotalQuantity = Math.max(existingTarget.totalQuantity + quantity, newQuantity);
-        const updatedTarget: InventoryItem = {
-          ...existingTarget,
-          quantity: newQuantity,
-          totalQuantity: newTotalQuantity,
-        };
-
-        if (isSupabaseConfigured) {
-          supabase.from('kv_inventory_items').upsert([mapItemToDb(updatedSource), mapItemToDb(updatedTarget)], { onConflict: 'id' }).then(({ error }) => {
-            if (error) console.error('[Supabase] Transfer stock upsert error:', error.message);
-          });
-        }
-
-        nextItems = prev.map(i => {
+      setItems(prev =>
+        prev.map(i => {
           if (i.id === sourceItemId) return updatedSource;
           if (i.id === existingTarget.id) return updatedTarget;
           return i;
-        });
-      } else {
-        // Insert: create new item entry in target store with initial quantity & totalQuantity
-        const newTargetItem: InventoryItem = {
-          ...source,
-          id: generateId(),
-          store: targetStore,
-          quantity,
-          totalQuantity: quantity,
-        };
-        if (isSupabaseConfigured) {
-          supabase.from('kv_inventory_items').upsert([mapItemToDb(updatedSource), mapItemToDb(newTargetItem)], { onConflict: 'id' }).then(({ error }) => {
-            if (error) console.error('[Supabase] Transfer stock insert error:', error.message);
+        })
+      );
+
+      if (isSupabaseConfigured) {
+        supabase
+          .from('kv_inventory_items')
+          .upsert([mapItemToDb(updatedSource), mapItemToDb(updatedTarget)], { onConflict: 'id' })
+          .then(({ error }) => {
+            if (error) {
+              console.error('[Supabase] Transfer stock upsert error:', error.message);
+              syncAllFromSupabase();
+            }
           });
-        }
-        nextItems = prev.map(i => i.id === sourceItemId ? updatedSource : i);
-        nextItems = [...nextItems, newTargetItem];
       }
+    } else {
+      const newTargetItem: InventoryItem = {
+        ...source,
+        id: generateId(),
+        store: targetStore,
+        quantity,
+        totalQuantity: quantity,
+      };
 
-      return nextItems;
-    });
+      setItems(prev => [
+        ...prev.map(i => (i.id === sourceItemId ? updatedSource : i)),
+        newTargetItem,
+      ]);
 
-    // Notifications — run after state update (use current snapshot for names)
-    const source = items.find(i => i.id === sourceItemId);
-    if (!source) return;
+      if (isSupabaseConfigured) {
+        supabase
+          .from('kv_inventory_items')
+          .upsert([mapItemToDb(updatedSource), mapItemToDb(newTargetItem)], { onConflict: 'id' })
+          .then(({ error }) => {
+            if (error) {
+              console.error('[Supabase] Transfer stock insert error:', error.message);
+              syncAllFromSupabase();
+            }
+          });
+      }
+    }
+
     const catatanStr = catatan ? ` | Catatan: ${catatan}` : '';
     addNotification(
       `[PINDAH STOK] ${user.name} memindahkan ${quantity} ${source.unit} "${source.name}" daripada ${source.store} → ${targetStore}.${catatanStr}`,
