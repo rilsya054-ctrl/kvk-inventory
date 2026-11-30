@@ -380,6 +380,8 @@ h1, h2, h3, h4, h5 {
 }
 
 .select-field {
+  -webkit-appearance: none;
+  -moz-appearance: none;
   appearance: none;
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' fill='none' viewBox='0 0 24 24' stroke='%2394a3b8'%3E%3Cpath stroke-linecap='round' stroke-linejoin='round' stroke-width='2' d='M19 9l-7 7-7-7'/%3E%3C/svg%3E");
   background-repeat: no-repeat;
@@ -1480,11 +1482,31 @@ h1, h2, h3, h4, h5 {
 ------------------------------------------------------------------- */
 @media (min-width: 768px) and (max-width: 1023px) {
   .dashboard-wrapper {
-    grid-template-columns: auto 1fr;
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+  .sidebar {
+    width: 210px;
+    padding: 1.5rem 0.9rem;
+  }
+  .sidebar.collapsed {
+    width: 72px;
+    padding: 1.5rem 0.5rem;
   }
   .main-content {
-    padding: 1.5rem;
-    gap: 1.5rem;
+    padding: 1.25rem;
+    gap: 1.25rem;
+    min-width: 0;
+  }
+  .glass-panel {
+    padding: 1.25rem !important;
+  }
+  .inventory-controls > div {
+    flex-wrap: wrap !important;
+  }
+  .inventory-controls > div > div:last-child {
+    flex-wrap: wrap !important;
+    flex-shrink: 1 !important;
+    width: 100% !important;
   }
   .dashboard-row {
     grid-template-columns: 1fr;
@@ -1499,8 +1521,13 @@ h1, h2, h3, h4, h5 {
     gap: 1rem;
   }
   .table-container {
+    max-width: 100%;
     overflow-x: auto;
     -webkit-overflow-scrolling: touch;
+  }
+  .custom-table th,
+  .custom-table td {
+    padding: 0.75rem 0.75rem;
   }
   .store-grid {
     grid-template-columns: repeat(2, 1fr);
@@ -1549,6 +1576,7 @@ h1, h2, h3, h4, h5 {
 
   /* Search wrapper: full width, override inline min/maxWidth */
   .inventory-controls .search-wrapper {
+    display: block !important;
     width: 100% !important;
     max-width: 100% !important;
     min-width: 0 !important;
@@ -1571,8 +1599,8 @@ h1, h2, h3, h4, h5 {
     padding: 0.5rem 0.75rem !important;
   }
 
-  /* The div wrapping all 7 dropdowns + reset: use CSS grid 2-col */
-  .inventory-controls > div > div > div {
+  /* The div wrapping all 7 dropdowns + reset: use CSS grid 2-col (exclude .search-wrapper) */
+  .inventory-controls > div > div > div:not(.search-wrapper) {
     display: grid !important;
     grid-template-columns: 1fr 1fr !important;
     gap: 0.5rem !important;
@@ -1581,7 +1609,7 @@ h1, h2, h3, h4, h5 {
   }
 
   /* Reset button spans full width at bottom */
-  .inventory-controls > div > div > div > button {
+  .inventory-controls > div > div > div:not(.search-wrapper) > button {
     grid-column: 1 / -1 !important;
     width: 100% !important;
     justify-content: center !important;
@@ -1786,7 +1814,7 @@ h1, h2, h3, h4, h5 {
       grid-template-columns: 1fr;
     }
     /* Single column filters on very small screens */
-    .inventory-controls > div > div > div {
+    .inventory-controls > div > div > div:not(.search-wrapper) {
       grid-template-columns: 1fr !important;
     }
     /* Action buttons also single column */
@@ -1885,6 +1913,7 @@ h1, h2, h3, h4, h5 {
   .responsive-card-table {
     border: none !important;
     background: transparent !important;
+    min-width: 0 !important;
   }
 
   .responsive-card-table tr {
@@ -1958,11 +1987,11 @@ h1, h2, h3, h4, h5 {
 
   /* Auth / Register Page */
   .auth-wrapper {
-    padding: 1rem;
+    padding: 4.75rem 1rem 1.5rem !important;
   }
   .auth-card {
-    padding: 1.75rem 1.25rem;
-    gap: 1.25rem;
+    padding: 1.5rem 1.15rem !important;
+    gap: 1.25rem !important;
   }
   .auth-header h1 {
     font-size: 1.75rem;
@@ -1970,7 +1999,7 @@ h1, h2, h3, h4, h5 {
 
   /* Store Select Page */
   .store-wrapper {
-    padding: 1.5rem 1rem;
+    padding: 4.75rem 1rem 1.5rem !important;
   }
   .store-grid {
     grid-template-columns: 1fr;
