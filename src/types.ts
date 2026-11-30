@@ -14,6 +14,7 @@ export interface User {
   role: UserRole;
   workshop: WorkshopType;
   selectedStore: string;
+  registeredAt?: string;
   avatarUrl?: string;
 }
 
@@ -22,7 +23,7 @@ export interface UserAccount {
   name: string;
   role: UserRole;
   workshop: WorkshopType;
-  pin: string; // 4-digit PIN
+  pin?: string; // Only used in input forms; never stored or returned from DB
   registeredAt: string;
   avatarUrl?: string;
 }

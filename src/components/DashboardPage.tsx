@@ -3793,7 +3793,7 @@ export const DashboardPage: React.FC = () => {
             {/* TAB 2: MAKLUMAT PERIBADI */}
             {settingsTab === 'peribadi' && (
               <form
-                onSubmit={(e) => {
+                onSubmit={async (e) => {
                   e.preventDefault();
                   if (!profileName.trim()) {
                     alert('Sila masukkan nama penuh anda.');
@@ -3803,15 +3803,8 @@ export const DashboardPage: React.FC = () => {
                   // If user fills in any PIN field, validate all 3
                   const hasPinInput = profileCurrentPin || profileNewPin || profileConfirmPin;
                   if (hasPinInput) {
-                    if (!profileCurrentPin) {
+                    if (!profileCurrentPin || !/^\d{4}$/.test(profileCurrentPin)) {
                       alert('Sila masukkan PIN 4-digit semasa anda untuk pengesahan keselamatan.');
-                      return;
-                    }
-                    const myAcc = userAccounts.find(
-                      (u) => u.name.toLowerCase().trim() === user.name.toLowerCase().trim() && u.workshop === user.workshop
-                    );
-                    if (myAcc && myAcc.pin !== profileCurrentPin) {
-                      alert('PIN 4-digit semasa tidak tepat!');
                       return;
                     }
                     if (!/^\d{4}$/.test(profileNewPin)) {
@@ -3824,7 +3817,12 @@ export const DashboardPage: React.FC = () => {
                     }
                   }
 
-                  const res = updateUserProfile(profileName.trim(), profileNewPin ? profileNewPin : undefined, profileAvatarUrl);
+                  const res = await updateUserProfile(
+                    profileName.trim(),
+                    profileNewPin ? profileNewPin : undefined,
+                    profileAvatarUrl,
+                    profileCurrentPin || undefined
+                  );
                   if (!res.success) {
                     alert(res.message || 'Ralat mengemaskini profil.');
                     return;
@@ -4836,7 +4834,7 @@ export const DashboardPage: React.FC = () => {
             </div>
 
             <form
-              onSubmit={e => {
+              onSubmit={async e => {
                 e.preventDefault();
                 if (!newMemberName.trim()) {
                   alert('Sila masukkan nama penuh ahli!');
@@ -4854,12 +4852,16 @@ export const DashboardPage: React.FC = () => {
                   return;
                 }
 
-                addUserAccount({
+                const res = await addUserAccount({
                   name: newMemberName.trim(),
                   role: newMemberRole,
                   workshop: user.workshop,
                   pin: newMemberPin
                 });
+                if (!res.success) {
+                  alert(res.message || 'Gagal mendaftarkan ahli baharu.');
+                  return;
+                }
 
                 alert(`Ahli baharu "${newMemberName.trim()}" berjaya didaftarkan!`);
                 setIsAddMemberModalOpen(false);
@@ -4980,7 +4982,7 @@ export const DashboardPage: React.FC = () => {
             </div>
 
             <form
-              onSubmit={e => {
+              onSubmit={async e => {
                 e.preventDefault();
                 if (!/^\d{4}$/.test(editMemberPin)) {
                   alert('Sila masukkan tepat 4 digit nombor untuk PIN baharu!');

@@ -1,9 +1,35 @@
-import React, { createContext, useContext, useState, useEffect } from 'react';
+import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
 import type { User, InventoryItem, Transaction, Notification, UserRole, WorkshopType, AuditLog, AuditLogType, PendingTransfer, UserAccount, OrganizationSettings } from '../types';
 import { WORKSHOP_STORES, STOR_INDUK, defaultOrgSettings } from '../types';
+import { supabase, isSupabaseConfigured } from '../lib/supabase';
+import {
+  ensureSupabaseSession,
+  fetchLoginProfilesFromSupabase,
+  mapUserAccountFromDb,
+  mapItemFromDb,
+  mapItemToDb,
+  mapTransactionFromDb,
+  mapTransactionToDb,
+  mapNotificationFromDb,
+  mapNotificationToDb,
+  mapAuditLogFromDb,
+  mapAuditLogToDb,
+  mapPendingTransferFromDb,
+  mapPendingTransferToDb,
+  mapOrgSettingsFromDb,
+  mapOrgSettingsToDb,
+} from '../lib/supabaseSync';
+
+export interface PendingGoogleUser {
+  authUserId: string;
+  email: string;
+  fullName: string;
+  avatarUrl?: string;
+}
 
 interface InventoryContextType {
   user: User | null;
+  pendingGoogleUser: PendingGoogleUser | null;
   userAccounts: UserAccount[];
   orgSettings: OrganizationSettings;
   items: InventoryItem[];
@@ -11,14 +37,18 @@ interface InventoryContextType {
   notifications: Notification[];
   auditLogs: AuditLog[];
   pendingTransfers: PendingTransfer[];
+  isSyncing: boolean;
   registerUser: (name: string, role: UserRole, workshop: WorkshopType) => void;
-  loginWithPin: (name: string, pin: string) => { success: boolean; message?: string };
-  registerNewAccount: (name: string, role: UserRole, workshop: WorkshopType, pin: string) => { success: boolean; message?: string };
-  addUserAccount: (account: Omit<UserAccount, 'id' | 'registeredAt'>) => { success: boolean; message?: string };
-  updateUserPin: (id: string, newPin: string) => void;
-  deleteUserAccount: (id: string) => void;
+  loginWithPin: (name: string, pin: string) => Promise<{ success: boolean; message?: string }>;
+  loginWithGoogle: () => Promise<{ success: boolean; message?: string }>;
+  linkGoogleAccount: (name: string, pin: string) => Promise<{ success: boolean; message?: string }>;
+  createGoogleProfile: (name: string, role: UserRole, workshop: WorkshopType, pin?: string, masterPasscode?: string) => Promise<{ success: boolean; message?: string }>;
+  registerNewAccount: (name: string, role: UserRole, workshop: WorkshopType, pin: string, masterPasscode?: string) => Promise<{ success: boolean; message?: string }>;
+  addUserAccount: (account: Omit<UserAccount, 'id' | 'registeredAt'> & { pin: string }) => Promise<{ success: boolean; message?: string }>;
+  updateUserPin: (id: string, newPin: string) => Promise<void>;
+  deleteUserAccount: (id: string) => Promise<void>;
   updateOrgSettings: (settings: Partial<OrganizationSettings>) => void;
-  updateUserProfile: (newName: string, newPin?: string, avatarUrl?: string) => { success: boolean; message?: string };
+  updateUserProfile: (newName: string, newPin?: string, avatarUrl?: string, currentPin?: string) => Promise<{ success: boolean; message?: string }>;
   selectStore: (storeName: string) => void;
   logout: () => void;
   addItem: (item: Omit<InventoryItem, 'id' | 'store' | 'workshop' | 'totalQuantity'> & { totalQuantity?: number }) => void;
@@ -97,59 +127,77 @@ const initialMockUsers: UserAccount[] = [
 
 export const InventoryProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [user, setUser] = useState<User | null>(() => {
-    const saved = localStorage.getItem('kv_user');
-    return saved ? JSON.parse(saved) : null;
+    try {
+      const saved = localStorage.getItem('kv_user');
+      return saved ? JSON.parse(saved) : null;
+    } catch {
+      return null;
+    }
   });
 
   const [userAccounts, setUserAccounts] = useState<UserAccount[]>(() => {
-    const saved = localStorage.getItem('kv_user_accounts');
-    if (saved) {
-      try {
-        const parsed = JSON.parse(saved);
-        if (Array.isArray(parsed) && parsed.length > 0) return parsed;
-      } catch {
-        // fallback
-      }
-    }
-    return initialMockUsers;
+    return isSupabaseConfigured ? [] : initialMockUsers;
   });
 
   const [items, setItems] = useState<InventoryItem[]>(() => {
-    const saved = localStorage.getItem('kv_inventory_items');
-    return saved ? JSON.parse(saved) : initialMockItems;
+    try {
+      const saved = localStorage.getItem('kv_inventory_items');
+      return saved ? JSON.parse(saved) : (isSupabaseConfigured ? [] : initialMockItems);
+    } catch {
+      return isSupabaseConfigured ? [] : initialMockItems;
+    }
   });
 
   const [transactions, setTransactions] = useState<Transaction[]>(() => {
-    const saved = localStorage.getItem('kv_transactions');
-    return saved ? JSON.parse(saved) : [];
+    try {
+      const saved = localStorage.getItem('kv_transactions');
+      return saved ? JSON.parse(saved) : [];
+    } catch {
+      return [];
+    }
   });
 
   const [notifications, setNotifications] = useState<Notification[]>(() => {
-    const saved = localStorage.getItem('kv_notifications');
-    return saved ? JSON.parse(saved) : [];
+    try {
+      const saved = localStorage.getItem('kv_notifications');
+      return saved ? JSON.parse(saved) : [];
+    } catch {
+      return [];
+    }
   });
 
   const [auditLogs, setAuditLogs] = useState<AuditLog[]>(() => {
-    const saved = localStorage.getItem('kv_audit_logs');
-    return saved ? JSON.parse(saved) : [];
+    try {
+      const saved = localStorage.getItem('kv_audit_logs');
+      return saved ? JSON.parse(saved) : [];
+    } catch {
+      return [];
+    }
   });
 
   const [pendingTransfers, setPendingTransfers] = useState<PendingTransfer[]>(() => {
-    const saved = localStorage.getItem('kv_pending_transfers');
-    return saved ? JSON.parse(saved) : [];
+    try {
+      const saved = localStorage.getItem('kv_pending_transfers');
+      return saved ? JSON.parse(saved) : [];
+    } catch {
+      return [];
+    }
   });
 
   const [orgSettings, setOrgSettings] = useState<OrganizationSettings>(() => {
-    const saved = localStorage.getItem('kv_organization_settings');
-    if (saved) {
-      try {
+    try {
+      const saved = localStorage.getItem('kv_organization_settings');
+      if (saved) {
         return { ...defaultOrgSettings, ...JSON.parse(saved) };
-      } catch {
-        // fallback
       }
+    } catch {
+      // fallback
     }
     return defaultOrgSettings;
   });
+
+  const [isSyncing, setIsSyncing] = useState<boolean>(isSupabaseConfigured);
+  const [pendingGoogleUser, setPendingGoogleUser] = useState<PendingGoogleUser | null>(null);
 
   // Theme state: 'dark' (Mod Malam) | 'light' (Mod Pagi)
   const [theme, setTheme] = useState<'dark' | 'light'>(() => {
@@ -175,18 +223,235 @@ export const InventoryProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     setTheme(prev => (prev === 'light' ? 'dark' : 'light'));
   };
 
+  // Fetch & synchronize all cloud data from Supabase
+  const syncAllFromSupabase = useCallback(async () => {
+    if (!isSupabaseConfigured) return;
+    setIsSyncing(true);
+    try {
+      // Always fetch safe login profiles via RPC (never queries kv_user_accounts directly before login)
+      const profilesRes = await fetchLoginProfilesFromSupabase();
+      if (profilesRes.data) {
+        setUserAccounts(profilesRes.data);
+      } else if (profilesRes.error) {
+        console.error('[Supabase] Failed loading login profiles:', profilesRes.error);
+      }
+
+      // Only query workshop-scoped tables when an authenticated Supabase session is active
+      const { data: sessionData } = await supabase.auth.getSession();
+      if (!sessionData.session) {
+        return;
+      }
+
+      const [
+        workshopUsersRes,
+        itemsRes,
+        txRes,
+        notifRes,
+        auditRes,
+        transferRes,
+        settingsRes,
+      ] = await Promise.all([
+        supabase
+          .from('kv_user_accounts')
+          .select('id, name, role, workshop, registered_at, avatar_url')
+          .order('created_at', { ascending: false }),
+        supabase.from('kv_inventory_items').select('*').order('created_at', { ascending: true }),
+        supabase.from('kv_transactions').select('*').order('created_at', { ascending: false }),
+        supabase.from('kv_notifications').select('*').order('created_at', { ascending: false }),
+        supabase.from('kv_audit_logs').select('*').order('created_at', { ascending: false }),
+        supabase.from('kv_pending_transfers').select('*').order('created_at', { ascending: false }),
+        supabase.from('kv_organization_settings').select('*').eq('id', 'default').maybeSingle(),
+      ]);
+
+      // Merge registeredAt from same-workshop non-secret query if available
+      if (!workshopUsersRes.error && workshopUsersRes.data && workshopUsersRes.data.length > 0) {
+        const byId = new Map(
+          workshopUsersRes.data.map(r => {
+            const mapped = mapUserAccountFromDb(r as Record<string, unknown>);
+            return [mapped.id, mapped];
+          })
+        );
+        setUserAccounts(prev =>
+          prev.map(acc => (byId.has(acc.id) ? { ...acc, ...byId.get(acc.id)! } : acc))
+        );
+      }
+
+      if (!itemsRes.error && itemsRes.data) {
+        setItems(itemsRes.data.map(r => mapItemFromDb(r as Record<string, unknown>)));
+      }
+
+      if (!txRes.error && txRes.data) {
+        setTransactions(txRes.data.map(r => mapTransactionFromDb(r as Record<string, unknown>)));
+      }
+
+      if (!notifRes.error && notifRes.data) {
+        setNotifications(notifRes.data.map(r => mapNotificationFromDb(r as Record<string, unknown>)));
+      }
+
+      if (!auditRes.error && auditRes.data) {
+        setAuditLogs(auditRes.data.map(r => mapAuditLogFromDb(r as Record<string, unknown>)));
+      }
+
+      if (!transferRes.error && transferRes.data) {
+        setPendingTransfers(transferRes.data.map(r => mapPendingTransferFromDb(r as Record<string, unknown>)));
+      }
+
+      if (!settingsRes.error && settingsRes.data) {
+        setOrgSettings(mapOrgSettingsFromDb(settingsRes.data as Record<string, unknown>));
+      }
+    } catch (err) {
+      console.error('[Supabase] Sync error:', err);
+    } finally {
+      setIsSyncing(false);
+    }
+  }, []);
+
+  const resolveGoogleSession = useCallback(async (session: { user?: { id: string; email?: string; is_anonymous?: boolean; user_metadata?: Record<string, unknown> } } | null) => {
+    if (!isSupabaseConfigured) return;
+    if (!session?.user || session.user.is_anonymous) {
+      setPendingGoogleUser(null);
+      return;
+    }
+
+    const authUser = session.user;
+    const { data, error } = await supabase
+      .from('kv_user_accounts')
+      .select('id, name, role, workshop, registered_at, avatar_url')
+      .eq('auth_user_id', authUser.id)
+      .maybeSingle();
+
+    if (error) {
+      console.error('[Supabase] Google profile lookup error:', error.message);
+      return;
+    }
+
+    if (data) {
+      const workshop = data.workshop as WorkshopType;
+      const role = data.role as UserRole;
+      const stores = WORKSHOP_STORES[workshop] || [];
+      const defaultStore = role === 'Ketua Bengkel' ? STOR_INDUK : (stores[0] || '');
+      const googleAvatar =
+        (authUser.user_metadata?.avatar_url as string | undefined) ||
+        (authUser.user_metadata?.picture as string | undefined);
+
+      setPendingGoogleUser(null);
+      setUser({
+        id: String(data.id),
+        name: String(data.name),
+        role,
+        workshop,
+        selectedStore: defaultStore,
+        registeredAt: data.registered_at ? String(data.registered_at) : undefined,
+        avatarUrl: data.avatar_url ? String(data.avatar_url) : googleAvatar,
+      });
+      await syncAllFromSupabase();
+    } else {
+      // Google user is authenticated but has not linked or created a KV profile yet
+      setUser(null);
+      setPendingGoogleUser({
+        authUserId: authUser.id,
+        email: authUser.email || '',
+        fullName:
+          (authUser.user_metadata?.full_name as string | undefined) ||
+          (authUser.user_metadata?.name as string | undefined) ||
+          '',
+        avatarUrl:
+          (authUser.user_metadata?.avatar_url as string | undefined) ||
+          (authUser.user_metadata?.picture as string | undefined),
+      });
+    }
+  }, [syncAllFromSupabase]);
+
+  useEffect(() => {
+    if (!isSupabaseConfigured) return;
+
+    // Clean up any legacy plaintext PIN cache in localStorage
+    try {
+      localStorage.removeItem('kv_user_accounts');
+    } catch {
+      // ignore
+    }
+
+    supabase.auth.getSession().then(({ data }) => {
+      resolveGoogleSession(data.session);
+    });
+
+    const { data: authListener } = supabase.auth.onAuthStateChange((event, session) => {
+      if (event === 'SIGNED_OUT') {
+        setPendingGoogleUser(null);
+        return;
+      }
+      if (session?.user && !session.user.is_anonymous) {
+        resolveGoogleSession(session);
+      }
+    });
+
+    syncAllFromSupabase();
+
+    // Realtime cross-device synchronization
+    const channel = supabase
+      .channel('kv-inventori-cloud-sync')
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'kv_user_accounts' }, () => {
+        fetchLoginProfilesFromSupabase().then(res => {
+          if (res.data) setUserAccounts(res.data);
+        });
+      })
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'kv_inventory_items' }, () => {
+        supabase.from('kv_inventory_items').select('*').order('created_at', { ascending: true }).then(({ data }) => {
+          if (data) setItems(data.map(r => mapItemFromDb(r as Record<string, unknown>)));
+        });
+      })
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'kv_transactions' }, () => {
+        supabase.from('kv_transactions').select('*').order('created_at', { ascending: false }).then(({ data }) => {
+          if (data) setTransactions(data.map(r => mapTransactionFromDb(r as Record<string, unknown>)));
+        });
+      })
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'kv_notifications' }, () => {
+        supabase.from('kv_notifications').select('*').order('created_at', { ascending: false }).then(({ data }) => {
+          if (data) setNotifications(data.map(r => mapNotificationFromDb(r as Record<string, unknown>)));
+        });
+      })
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'kv_audit_logs' }, () => {
+        supabase.from('kv_audit_logs').select('*').order('created_at', { ascending: false }).then(({ data }) => {
+          if (data) setAuditLogs(data.map(r => mapAuditLogFromDb(r as Record<string, unknown>)));
+        });
+      })
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'kv_pending_transfers' }, () => {
+        supabase.from('kv_pending_transfers').select('*').order('created_at', { ascending: false }).then(({ data }) => {
+          if (data) setPendingTransfers(data.map(r => mapPendingTransferFromDb(r as Record<string, unknown>)));
+        });
+      })
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'kv_organization_settings' }, () => {
+        supabase.from('kv_organization_settings').select('*').eq('id', 'default').maybeSingle().then(({ data }) => {
+          if (data) setOrgSettings(mapOrgSettingsFromDb(data as Record<string, unknown>));
+        });
+      })
+      .subscribe();
+
+    const handleFocus = () => {
+      syncAllFromSupabase();
+    };
+    window.addEventListener('focus', handleFocus);
+
+    return () => {
+      window.removeEventListener('focus', handleFocus);
+      authListener.subscription.unsubscribe();
+      supabase.removeChannel(channel);
+    };
+  }, [syncAllFromSupabase, resolveGoogleSession]);
+
   useEffect(() => {
     localStorage.setItem('kv_organization_settings', JSON.stringify(orgSettings));
   }, [orgSettings]);
 
-  // Save to localStorage whenever state changes
+  // Save active profile session (no PINs) to localStorage
   useEffect(() => {
-    localStorage.setItem('kv_user', user ? JSON.stringify(user) : '');
+    if (user) {
+      localStorage.setItem('kv_user', JSON.stringify(user));
+    } else {
+      localStorage.removeItem('kv_user');
+    }
   }, [user]);
-
-  useEffect(() => {
-    localStorage.setItem('kv_user_accounts', JSON.stringify(userAccounts));
-  }, [userAccounts]);
 
   useEffect(() => {
     localStorage.setItem('kv_inventory_items', JSON.stringify(items));
@@ -224,7 +489,6 @@ export const InventoryProvider: React.FC<{ children: React.ReactNode }> = ({ chi
             }
             return acc;
           });
-          localStorage.setItem('kv_user_accounts', JSON.stringify(updated));
           return updated;
         }
         return prev;
@@ -275,6 +539,11 @@ export const InventoryProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       catatan: details.catatan,
     };
     setAuditLogs(prev => [log, ...prev]);
+    if (isSupabaseConfigured) {
+      supabase.from('kv_audit_logs').insert(mapAuditLogToDb(log)).then(({ error }) => {
+        if (error) console.error('[Supabase] Audit log insert error:', error.message);
+      });
+    }
   };
 
   // Auth actions
@@ -299,129 +568,452 @@ export const InventoryProvider: React.FC<{ children: React.ReactNode }> = ({ chi
   };
 
   const logout = () => {
+    setPendingGoogleUser(null);
     setUser(null);
+    try {
+      localStorage.removeItem('kv_user');
+    } catch {
+      // ignore
+    }
+    if (isSupabaseConfigured) {
+      supabase.auth.signOut().catch(err => {
+        console.error('[Supabase] Sign out error:', err);
+      });
+    }
   };
 
-  const loginWithPin = (name: string, pin: string): { success: boolean; message?: string } => {
-    const account = userAccounts.find(u => u.name.toLowerCase().trim() === name.toLowerCase().trim());
-    if (!account) {
-      return { success: false, message: 'Nama pengguna tidak dijumpai dalam senarai sistem.' };
+  const loginWithGoogle = async (): Promise<{ success: boolean; message?: string }> => {
+    if (!isSupabaseConfigured) {
+      return { success: false, message: 'Konfigurasi pangkalan data Supabase tidak ditemui.' };
     }
-    if (account.pin !== pin) {
-      return { success: false, message: 'PIN 4-Digit tidak tepat. Sila cuba lagi.' };
-    }
-    const stores = WORKSHOP_STORES[account.workshop] || [];
-    const defaultStore = account.role === 'Ketua Bengkel' ? STOR_INDUK : (stores[0] || '');
-    setUser({
-      id: account.id,
-      name: account.name,
-      role: account.role,
-      workshop: account.workshop,
-      selectedStore: defaultStore,
-      avatarUrl: account.avatarUrl,
+    const { error } = await supabase.auth.signInWithOAuth({
+      provider: 'google',
+      options: {
+        redirectTo: window.location.origin,
+      },
     });
+    if (error) {
+      return { success: false, message: `Log masuk Google gagal: ${error.message}` };
+    }
     return { success: true };
   };
 
-  const registerNewAccount = (
+  const linkGoogleAccount = async (name: string, pin: string): Promise<{ success: boolean; message?: string }> => {
+    if (!isSupabaseConfigured) {
+      return { success: false, message: 'Konfigurasi pangkalan data Supabase tidak ditemui.' };
+    }
+    const trimmed = name.trim();
+    if (!trimmed) {
+      return { success: false, message: 'Sila pilih atau taip nama akaun sedia ada.' };
+    }
+    if (!/^\d{4}$/.test(pin)) {
+      return { success: false, message: 'PIN mestilah tepat 4-digit nombor.' };
+    }
+
+    const { data, error } = await supabase.rpc('link_google_to_existing_account', {
+      p_name: trimmed,
+      p_pin: pin,
+    });
+
+    if (error) {
+      return { success: false, message: `Gagal memautkan akaun: ${error.message}` };
+    }
+
+    const result = data as {
+      success?: boolean;
+      message?: string;
+      account?: {
+        id: string;
+        name: string;
+        role: UserRole;
+        workshop: WorkshopType;
+        registeredAt?: string;
+        avatarUrl?: string;
+      };
+    } | null;
+
+    if (!result?.success || !result.account) {
+      return { success: false, message: result?.message || 'Gagal memautkan akaun Google.' };
+    }
+
+    const acc = result.account;
+    const stores = WORKSHOP_STORES[acc.workshop] || [];
+    const defaultStore = acc.role === 'Ketua Bengkel' ? STOR_INDUK : (stores[0] || '');
+
+    setPendingGoogleUser(null);
+    setUser({
+      id: acc.id,
+      name: acc.name,
+      role: acc.role,
+      workshop: acc.workshop,
+      selectedStore: defaultStore,
+      registeredAt: acc.registeredAt,
+      avatarUrl: acc.avatarUrl || pendingGoogleUser?.avatarUrl,
+    });
+
+    await syncAllFromSupabase();
+    return { success: true };
+  };
+
+  const createGoogleProfile = async (
     name: string,
     role: UserRole,
     workshop: WorkshopType,
-    pin: string
-  ): { success: boolean; message?: string } => {
+    pin?: string,
+    masterPasscode?: string
+  ): Promise<{ success: boolean; message?: string }> => {
+    if (!isSupabaseConfigured) {
+      return { success: false, message: 'Konfigurasi pangkalan data Supabase tidak ditemui.' };
+    }
+    const trimmed = name.trim();
+    if (!trimmed) {
+      return { success: false, message: 'Sila masukkan nama penuh anda.' };
+    }
+    if (pin && pin.trim() !== '' && !/^\d{4}$/.test(pin.trim())) {
+      return { success: false, message: 'PIN mestilah tepat 4-digit nombor.' };
+    }
+
+    const { data, error } = await supabase.rpc('create_google_profile', {
+      p_name: trimmed,
+      p_role: role,
+      p_workshop: workshop,
+      p_pin: pin?.trim() || null,
+      p_master_passcode: masterPasscode?.trim() || null,
+      p_avatar_url: pendingGoogleUser?.avatarUrl ?? null,
+    });
+
+    if (error) {
+      return { success: false, message: `Pendaftaran profil Google gagal: ${error.message}` };
+    }
+
+    const result = data as {
+      success?: boolean;
+      message?: string;
+      account?: {
+        id: string;
+        name: string;
+        role: UserRole;
+        workshop: WorkshopType;
+        registeredAt?: string;
+        avatarUrl?: string;
+      };
+    } | null;
+
+    if (!result?.success || !result.account) {
+      return { success: false, message: result?.message || 'Gagal mencipta profil Google.' };
+    }
+
+    const acc = result.account;
+    const newAcc: UserAccount = {
+      id: acc.id,
+      name: acc.name,
+      role: acc.role,
+      workshop: acc.workshop,
+      registeredAt: acc.registeredAt ?? '',
+      avatarUrl: acc.avatarUrl,
+    };
+    setUserAccounts(prev => [newAcc, ...prev.filter(u => u.id !== newAcc.id)]);
+
+    const stores = WORKSHOP_STORES[acc.workshop] || [];
+    const defaultStore = acc.role === 'Ketua Bengkel' ? STOR_INDUK : (stores[0] || '');
+
+    setPendingGoogleUser(null);
+    setUser({
+      id: acc.id,
+      name: acc.name,
+      role: acc.role,
+      workshop: acc.workshop,
+      selectedStore: defaultStore,
+      registeredAt: acc.registeredAt,
+      avatarUrl: acc.avatarUrl,
+    });
+
+    await syncAllFromSupabase();
+    return { success: true };
+  };
+
+  const loginWithPin = async (name: string, pin: string): Promise<{ success: boolean; message?: string }> => {
+    if (!isSupabaseConfigured) {
+      return { success: false, message: 'Konfigurasi pangkalan data Supabase tidak ditemui.' };
+    }
+
+    const trimmedName = name.trim();
+    if (!trimmedName) {
+      return { success: false, message: 'Sila pilih atau taip nama anda.' };
+    }
+    if (!/^\d{4}$/.test(pin)) {
+      return { success: false, message: 'PIN 4-Digit tidak tepat. Sila cuba lagi.' };
+    }
+
+    // 1. Ensure an active Supabase Anonymous session exists
+    const sessionRes = await ensureSupabaseSession();
+    if (!sessionRes.ok) {
+      return { success: false, message: `Gagal memulakan sesi Supabase: ${sessionRes.error}` };
+    }
+
+    // 2. Verify PIN server-side via Postgres RPC (pgcrypto + rate limiting)
+    const { data, error } = await supabase.rpc('verify_pin_login', {
+      p_name: trimmedName,
+      p_pin: pin,
+    });
+
+    if (error) {
+      return { success: false, message: `Gagal menyambung ke pangkalan data: ${error.message}` };
+    }
+
+    const result = data as {
+      success?: boolean;
+      message?: string;
+      account?: {
+        id: string;
+        name: string;
+        role: UserRole;
+        workshop: WorkshopType;
+        registeredAt?: string;
+        avatarUrl?: string;
+      };
+    } | null;
+
+    if (!result?.success || !result.account) {
+      return { success: false, message: result?.message || 'Nama pengguna atau PIN tidak sah.' };
+    }
+
+    const acc = result.account;
+    const stores = WORKSHOP_STORES[acc.workshop] || [];
+    const defaultStore = acc.role === 'Ketua Bengkel' ? STOR_INDUK : (stores[0] || '');
+
+    // Store profile ONLY (never store PIN)
+    setUser({
+      id: acc.id,
+      name: acc.name,
+      role: acc.role,
+      workshop: acc.workshop,
+      selectedStore: defaultStore,
+      registeredAt: acc.registeredAt,
+      avatarUrl: acc.avatarUrl,
+    });
+
+    // Load authorized workshop data immediately
+    await syncAllFromSupabase();
+
+    return { success: true };
+  };
+
+  const registerNewAccount = async (
+    name: string,
+    role: UserRole,
+    workshop: WorkshopType,
+    pin: string,
+    masterPasscode?: string
+  ): Promise<{ success: boolean; message?: string }> => {
     const trimmed = name.trim();
     if (!trimmed) return { success: false, message: 'Sila masukkan nama penuh anda.' };
     if (!/^\d{4}$/.test(pin)) return { success: false, message: 'PIN mestilah 4 digit nombor.' };
-    const exists = userAccounts.some(u => u.name.toLowerCase().trim() === trimmed.toLowerCase());
-    if (exists) return { success: false, message: 'Nama ini telah pun didaftarkan dalam sistem.' };
 
-    const now = new Date();
-    const dateStr = now.toLocaleDateString('ms-MY', { day: '2-digit', month: '2-digit', year: 'numeric' });
+    if (!isSupabaseConfigured) {
+      return { success: false, message: 'Konfigurasi pangkalan data Supabase tidak ditemui.' };
+    }
+
+    // 1. Ensure an active Supabase Anonymous session exists
+    const sessionRes = await ensureSupabaseSession();
+    if (!sessionRes.ok) {
+      return { success: false, message: `Gagal memulakan sesi Supabase: ${sessionRes.error}` };
+    }
+
+    // 2. Register via server-side RPC (validates inputs & Master Passcode on server)
+    const { data, error } = await supabase.rpc('register_kv_account', {
+      p_name: trimmed,
+      p_role: role,
+      p_workshop: workshop,
+      p_pin: pin,
+      p_master_passcode: masterPasscode ?? null,
+    });
+
+    if (error) {
+      return { success: false, message: `Pendaftaran gagal: ${error.message}` };
+    }
+
+    const result = data as {
+      success?: boolean;
+      message?: string;
+      account?: {
+        id: string;
+        name: string;
+        role: UserRole;
+        workshop: WorkshopType;
+        registeredAt?: string;
+      };
+    } | null;
+
+    if (!result?.success || !result.account) {
+      return { success: false, message: result?.message || 'Pendaftaran gagal.' };
+    }
+
+    const acc = result.account;
     const newAcc: UserAccount = {
-      id: generateId(),
-      name: trimmed,
-      role,
-      workshop,
-      pin,
-      registeredAt: dateStr,
+      id: acc.id,
+      name: acc.name,
+      role: acc.role,
+      workshop: acc.workshop,
+      registeredAt: acc.registeredAt ?? '',
     };
-    const nextAccounts = [newAcc, ...userAccounts];
-    setUserAccounts(nextAccounts);
-    localStorage.setItem('kv_user_accounts', JSON.stringify(nextAccounts));
+    setUserAccounts(prev => [newAcc, ...prev.filter(u => u.id !== newAcc.id)]);
 
-    const stores = WORKSHOP_STORES[workshop] || [];
-    const defaultStore = role === 'Ketua Bengkel' ? STOR_INDUK : (stores[0] || '');
+    const stores = WORKSHOP_STORES[acc.workshop] || [];
+    const defaultStore = acc.role === 'Ketua Bengkel' ? STOR_INDUK : (stores[0] || '');
     const newUser: User = {
-      id: newAcc.id,
-      name: newAcc.name,
-      role: newAcc.role,
-      workshop: newAcc.workshop,
+      id: acc.id,
+      name: acc.name,
+      role: acc.role,
+      workshop: acc.workshop,
       selectedStore: defaultStore,
-      avatarUrl: newAcc.avatarUrl,
+      registeredAt: acc.registeredAt,
     };
     setUser(newUser);
     localStorage.setItem('kv_user', JSON.stringify(newUser));
 
+    await syncAllFromSupabase();
+
     return { success: true };
   };
 
-  const addUserAccount = (
-    accountData: Omit<UserAccount, 'id' | 'registeredAt'>
-  ): { success: boolean; message?: string } => {
+  const addUserAccount = async (
+    accountData: Omit<UserAccount, 'id' | 'registeredAt'> & { pin: string }
+  ): Promise<{ success: boolean; message?: string }> => {
     const trimmed = accountData.name.trim();
     if (!trimmed) return { success: false, message: 'Sila masukkan nama penuh ahli.' };
     if (!/^\d{4}$/.test(accountData.pin)) return { success: false, message: 'PIN mestilah 4 digit nombor.' };
-    const exists = userAccounts.some(u => u.name.toLowerCase().trim() === trimmed.toLowerCase());
-    if (exists) return { success: false, message: 'Nama ahli ini telah didaftarkan sebelum ini.' };
 
-    const now = new Date();
-    const dateStr = now.toLocaleDateString('ms-MY', { day: '2-digit', month: '2-digit', year: 'numeric' });
+    if (!isSupabaseConfigured) {
+      return { success: false, message: 'Konfigurasi pangkalan data Supabase tidak ditemui.' };
+    }
+
+    const { data, error } = await supabase.rpc('add_kv_member', {
+      p_name: trimmed,
+      p_role: accountData.role,
+      p_pin: accountData.pin,
+    });
+
+    if (error) {
+      return { success: false, message: `Gagal mendaftarkan ahli ke awan: ${error.message}` };
+    }
+
+    const result = data as {
+      success?: boolean;
+      message?: string;
+      account?: {
+        id: string;
+        name: string;
+        role: UserRole;
+        workshop: WorkshopType;
+        registeredAt?: string;
+      };
+    } | null;
+
+    if (!result?.success || !result.account) {
+      return { success: false, message: result?.message || 'Gagal mendaftarkan ahli.' };
+    }
+
     const newAcc: UserAccount = {
-      id: generateId(),
-      name: trimmed,
-      role: accountData.role,
-      workshop: accountData.workshop,
-      pin: accountData.pin,
+      id: result.account.id,
+      name: result.account.name,
+      role: result.account.role,
+      workshop: result.account.workshop,
+      registeredAt: result.account.registeredAt ?? '',
       avatarUrl: accountData.avatarUrl,
-      registeredAt: dateStr,
     };
-    const nextAccounts = [newAcc, ...userAccounts];
-    setUserAccounts(nextAccounts);
-    localStorage.setItem('kv_user_accounts', JSON.stringify(nextAccounts));
+    setUserAccounts(prev => [newAcc, ...prev.filter(u => u.id !== newAcc.id)]);
     return { success: true };
   };
 
-  const updateUserPin = (id: string, newPin: string) => {
-    setUserAccounts(prev => {
-      const next = prev.map(u => u.id === id ? { ...u, pin: newPin } : u);
-      localStorage.setItem('kv_user_accounts', JSON.stringify(next));
-      return next;
+  const updateUserPin = async (id: string, newPin: string) => {
+    if (!isSupabaseConfigured) return;
+    const { data, error } = await supabase.rpc('update_kv_member_pin', {
+      p_target_id: id,
+      p_new_pin: newPin,
     });
+    if (error) {
+      console.error('[Supabase] Update PIN error:', error.message);
+      return;
+    }
+    const result = data as { success?: boolean; message?: string } | null;
+    if (!result?.success) {
+      console.error('[Supabase] Update PIN rejected:', result?.message);
+    }
   };
 
-  const deleteUserAccount = (id: string) => {
-    setUserAccounts(prev => {
-      const next = prev.filter(u => u.id !== id);
-      localStorage.setItem('kv_user_accounts', JSON.stringify(next));
-      return next;
-    });
+  const deleteUserAccount = async (id: string) => {
+    if (isSupabaseConfigured) {
+      const { error } = await supabase
+        .from('kv_user_accounts')
+        .delete()
+        .eq('id', id);
+      if (error) {
+        console.error('[Supabase] Delete user error:', error.message);
+        return;
+      }
+    }
+    setUserAccounts(prev => prev.filter(u => u.id !== id));
   };
 
   const updateOrgSettings = (newSettings: Partial<OrganizationSettings>) => {
-    setOrgSettings(prev => ({ ...prev, ...newSettings }));
+    setOrgSettings(prev => {
+      const next = { ...prev, ...newSettings };
+      if (isSupabaseConfigured) {
+        supabase
+          .from('kv_organization_settings')
+          .upsert(mapOrgSettingsToDb(next), { onConflict: 'id' })
+          .then(({ error }) => {
+            if (error) console.error('[Supabase] Update org settings error:', error.message);
+          });
+      }
+      return next;
+    });
   };
 
-  const updateUserProfile = (
+  const updateUserProfile = async (
     newName: string,
     newPin?: string,
-    avatarUrl?: string
-  ): { success: boolean; message?: string } => {
+    avatarUrl?: string,
+    currentPin?: string
+  ): Promise<{ success: boolean; message?: string }> => {
     if (!user) return { success: false, message: 'Tiada pengguna aktif log masuk.' };
     const trimmed = newName.trim();
     if (!trimmed) return { success: false, message: 'Sila masukkan nama penuh.' };
 
     const oldName = user.name;
     const resolvedAvatar = avatarUrl !== undefined ? avatarUrl : user.avatarUrl;
+
+    if (isSupabaseConfigured) {
+      // If user is changing PIN, verify current PIN server-side first
+      if (newPin) {
+        if (!currentPin || !/^\d{4}$/.test(currentPin)) {
+          return { success: false, message: 'Sila masukkan PIN 4-digit semasa yang sah.' };
+        }
+        const { data: verifyData, error: verifyErr } = await supabase.rpc('verify_pin_login', {
+          p_name: user.name,
+          p_pin: currentPin,
+        });
+        if (verifyErr || !(verifyData as { success?: boolean } | null)?.success) {
+          return { success: false, message: 'PIN 4-digit semasa tidak tepat!' };
+        }
+      }
+
+      const { data, error } = await supabase.rpc('update_kv_own_profile', {
+        p_new_name: trimmed,
+        p_new_pin: newPin ?? null,
+        p_avatar_url: resolvedAvatar ?? null,
+      });
+
+      if (error) {
+        return { success: false, message: `Gagal mengemaskini profil di awan: ${error.message}` };
+      }
+      const result = data as { success?: boolean; message?: string } | null;
+      if (!result?.success) {
+        return { success: false, message: result?.message || 'Gagal mengemaskini profil.' };
+      }
+    }
+
     const updatedUser: User = {
       ...user,
       name: trimmed,
@@ -430,24 +1022,21 @@ export const InventoryProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     setUser(updatedUser);
     localStorage.setItem('kv_user', JSON.stringify(updatedUser));
 
-    // Update in userAccounts as well
-    const updatedAccounts = userAccounts.map(acc => {
-      const isMatch =
-        (user.id && acc.id === user.id) ||
-        (acc.name.toLowerCase().trim() === oldName.toLowerCase().trim() && acc.workshop === user.workshop);
-      if (isMatch) {
-        return {
-          ...acc,
-          name: trimmed,
-          pin: newPin ? newPin : acc.pin,
-          avatarUrl: resolvedAvatar,
-        };
-      }
-      return acc;
-    });
-
-    setUserAccounts(updatedAccounts);
-    localStorage.setItem('kv_user_accounts', JSON.stringify(updatedAccounts));
+    setUserAccounts(prev =>
+      prev.map(acc => {
+        const isMatch =
+          (user.id && acc.id === user.id) ||
+          (acc.name.toLowerCase().trim() === oldName.toLowerCase().trim() && acc.workshop === user.workshop);
+        if (isMatch) {
+          return {
+            ...acc,
+            name: trimmed,
+            avatarUrl: resolvedAvatar,
+          };
+        }
+        return acc;
+      })
+    );
 
     return { success: true };
   };
@@ -463,6 +1052,11 @@ export const InventoryProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       workshop
     };
     setNotifications(prev => [newNotif, ...prev]);
+    if (isSupabaseConfigured) {
+      supabase.from('kv_notifications').insert(mapNotificationToDb(newNotif)).then(({ error }) => {
+        if (error) console.error('[Supabase] Notification insert error:', error.message);
+      });
+    }
   };
 
   // Inventory CRUD
@@ -476,6 +1070,11 @@ export const InventoryProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       totalQuantity: newItemData.totalQuantity !== undefined ? newItemData.totalQuantity : newItemData.quantity
     };
     setItems(prev => [...prev, newItem]);
+    if (isSupabaseConfigured) {
+      supabase.from('kv_inventory_items').insert(mapItemToDb(newItem)).then(({ error }) => {
+        if (error) console.error('[Supabase] Item insert error:', error.message);
+      });
+    }
     addNotification(
       `[BARANG BARU] ${user.name} (${user.role}) menambah ${newItem.name} (Kuantiti: ${newItem.quantity} ${newItem.unit}) ke dalam ${user.selectedStore}.`,
       'tambah',
@@ -487,6 +1086,11 @@ export const InventoryProvider: React.FC<{ children: React.ReactNode }> = ({ chi
 
   const updateItem = (updatedItem: InventoryItem, oldQuantity?: number) => {
     setItems(prev => prev.map(item => (item.id === updatedItem.id ? updatedItem : item)));
+    if (isSupabaseConfigured) {
+      supabase.from('kv_inventory_items').upsert(mapItemToDb(updatedItem), { onConflict: 'id' }).then(({ error }) => {
+        if (error) console.error('[Supabase] Item update error:', error.message);
+      });
+    }
 
     // Check for low stock notification
     if (updatedItem.quantity <= updatedItem.stokMinima) {
@@ -511,6 +1115,11 @@ export const InventoryProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     const itemToDelete = items.find(i => i.id === id);
     if (!itemToDelete) return;
     setItems(prev => prev.filter(item => item.id !== id));
+    if (isSupabaseConfigured) {
+      supabase.from('kv_inventory_items').delete().eq('id', id).then(({ error }) => {
+        if (error) console.error('[Supabase] Item delete error:', error.message);
+      });
+    }
     addNotification(
       `[PADAM] ${user?.name || 'Sistem'} memadam barang "${itemToDelete.name}" daripada ${itemToDelete.store}.`,
       'stok_rendah',
@@ -545,6 +1154,11 @@ export const InventoryProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     };
 
     setTransactions(prev => [newTransaction, ...prev]);
+    if (isSupabaseConfigured) {
+      supabase.from('kv_transactions').insert(mapTransactionToDb(newTransaction)).then(({ error }) => {
+        if (error) console.error('[Supabase] Transaction insert error:', error.message);
+      });
+    }
 
     addNotification(
       `[${isBarangLuak ? 'PENGAMBILAN' : 'PINJAMAN'}] Permohonan ${isBarangLuak ? 'ambil' : 'pinjam'} "${item.name}" (${quantity} ${item.unit}) oleh ${user.role} ${user.name} sedang menunggu kelulusan Ketua Bengkel.`,
@@ -578,18 +1192,27 @@ export const InventoryProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       quantity: item.quantity - transaction.quantity
     };
 
+    const nextStatus = isBarangLuak ? 'Telah Diambil' : 'Diluluskan';
     setItems(prev => prev.map(i => (i.id === item.id ? updatedItem : i)));
     setTransactions(prev =>
       prev.map(t =>
         t.id === id
           ? {
               ...t,
-              status: isBarangLuak ? 'Telah Diambil' : 'Diluluskan',
+              status: nextStatus,
               dateReturned: isBarangLuak ? undefined : t.dateReturned
             }
           : t
       )
     );
+    if (isSupabaseConfigured) {
+      supabase.from('kv_inventory_items').update({ quantity: updatedItem.quantity }).eq('id', item.id).then(({ error }) => {
+        if (error) console.error('[Supabase] Item quantity update error:', error.message);
+      });
+      supabase.from('kv_transactions').update({ status: nextStatus }).eq('id', id).then(({ error }) => {
+        if (error) console.error('[Supabase] Transaction approve error:', error.message);
+      });
+    }
 
     const isLapse = item.kategori === 'habis_pakai';
     addNotification(
@@ -617,6 +1240,11 @@ export const InventoryProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     setTransactions(prev =>
       prev.map(t => (t.id === id ? { ...t, status: 'Ditolak' } : t))
     );
+    if (isSupabaseConfigured) {
+      supabase.from('kv_transactions').update({ status: 'Ditolak' }).eq('id', id).then(({ error }) => {
+        if (error) console.error('[Supabase] Transaction reject error:', error.message);
+      });
+    }
 
     addNotification(
       `[DITOLAK] Permohonan "${transaction.itemName}" oleh ${transaction.borrowerName} ditolak oleh Ketua Bengkel.`,
@@ -642,6 +1270,7 @@ export const InventoryProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       quantity: item.quantity + transaction.quantity
     };
 
+    const dateReturned = new Date().toLocaleDateString('ms-MY') + ' ' + new Date().toLocaleTimeString('ms-MY', { hour: '2-digit', minute: '2-digit' });
     setItems(prev => prev.map(i => (i.id === item.id ? updatedItem : i)));
     setTransactions(prev =>
       prev.map(t =>
@@ -649,11 +1278,19 @@ export const InventoryProvider: React.FC<{ children: React.ReactNode }> = ({ chi
           ? {
               ...t,
               status: 'Telah Dipulangkan',
-              dateReturned: new Date().toLocaleDateString('ms-MY') + ' ' + new Date().toLocaleTimeString('ms-MY', { hour: '2-digit', minute: '2-digit' })
+              dateReturned
             }
           : t
       )
     );
+    if (isSupabaseConfigured) {
+      supabase.from('kv_inventory_items').update({ quantity: updatedItem.quantity }).eq('id', item.id).then(({ error }) => {
+        if (error) console.error('[Supabase] Item return quantity error:', error.message);
+      });
+      supabase.from('kv_transactions').update({ status: 'Telah Dipulangkan', date_returned: dateReturned }).eq('id', id).then(({ error }) => {
+        if (error) console.error('[Supabase] Transaction return error:', error.message);
+      });
+    }
 
     addNotification(
       `[PEMULANGAN] Peralatan "${transaction.itemName}" (${transaction.quantity} ${item.unit}) dipulangkan oleh ${transaction.borrowerName}.`,
@@ -665,7 +1302,14 @@ export const InventoryProvider: React.FC<{ children: React.ReactNode }> = ({ chi
 
   const clearNotifications = () => {
     if (!user) return;
-    setNotifications(prev => prev.filter(n => !(n.store === user.selectedStore && n.workshop === user.workshop)));
+    const store = user.selectedStore;
+    const workshop = user.workshop;
+    setNotifications(prev => prev.filter(n => !(n.store === store && n.workshop === workshop)));
+    if (isSupabaseConfigured) {
+      supabase.from('kv_notifications').delete().eq('store', store).eq('workshop', workshop).then(({ error }) => {
+        if (error) console.error('[Supabase] Clear notifications error:', error.message);
+      });
+    }
   };
 
   const transferStock = (sourceItemId: string, targetStore: string, quantity: number, catatan?: string) => {
@@ -692,14 +1336,21 @@ export const InventoryProvider: React.FC<{ children: React.ReactNode }> = ({ chi
         // Upsert: Tambah baki (quantity) & selaraskan jumlah (totalQuantity) supaya totalQuantity >= quantity
         const newQuantity = existingTarget.quantity + quantity;
         const newTotalQuantity = Math.max(existingTarget.totalQuantity + quantity, newQuantity);
+        const updatedTarget: InventoryItem = {
+          ...existingTarget,
+          quantity: newQuantity,
+          totalQuantity: newTotalQuantity,
+        };
+
+        if (isSupabaseConfigured) {
+          supabase.from('kv_inventory_items').upsert([mapItemToDb(updatedSource), mapItemToDb(updatedTarget)], { onConflict: 'id' }).then(({ error }) => {
+            if (error) console.error('[Supabase] Transfer stock upsert error:', error.message);
+          });
+        }
 
         nextItems = prev.map(i => {
           if (i.id === sourceItemId) return updatedSource;
-          if (i.id === existingTarget.id) return {
-            ...existingTarget,
-            quantity: newQuantity,
-            totalQuantity: newTotalQuantity,
-          };
+          if (i.id === existingTarget.id) return updatedTarget;
           return i;
         });
       } else {
@@ -711,6 +1362,11 @@ export const InventoryProvider: React.FC<{ children: React.ReactNode }> = ({ chi
           quantity,
           totalQuantity: quantity,
         };
+        if (isSupabaseConfigured) {
+          supabase.from('kv_inventory_items').upsert([mapItemToDb(updatedSource), mapItemToDb(newTargetItem)], { onConflict: 'id' }).then(({ error }) => {
+            if (error) console.error('[Supabase] Transfer stock insert error:', error.message);
+          });
+        }
         nextItems = prev.map(i => i.id === sourceItemId ? updatedSource : i);
         nextItems = [...nextItems, newTargetItem];
       }
@@ -766,6 +1422,11 @@ export const InventoryProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       status: 'Menunggu Kelulusan',
     };
     setPendingTransfers(prev => [transfer, ...prev]);
+    if (isSupabaseConfigured) {
+      supabase.from('kv_pending_transfers').insert(mapPendingTransferToDb(transfer)).then(({ error }) => {
+        if (error) console.error('[Supabase] Pending transfer insert error:', error.message);
+      });
+    }
 
     // Audit log — tandakan sebagai menunggu kelulusan
     const log: AuditLog = {
@@ -786,6 +1447,11 @@ export const InventoryProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       pendingStatus: 'Menunggu Kelulusan',
     };
     setAuditLogs(prev => [log, ...prev]);
+    if (isSupabaseConfigured) {
+      supabase.from('kv_audit_logs').insert(mapAuditLogToDb(log)).then(({ error }) => {
+        if (error) console.error('[Supabase] Audit log transfer request error:', error.message);
+      });
+    }
 
     addNotification(
       `[PERMOHONAN PINDAHAN] ${user.name} memohon pindahan ${quantity} ${source.unit} "${source.name}" daripada ${source.store} → ${targetStore}. Menunggu kelulusan Ketua Bengkel.`,
@@ -808,6 +1474,11 @@ export const InventoryProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     setPendingTransfers(prev =>
       prev.map(t => t.id === transferId ? { ...t, status: 'Diluluskan' } : t)
     );
+    if (isSupabaseConfigured) {
+      supabase.from('kv_pending_transfers').update({ status: 'Diluluskan' }).eq('id', transferId).then(({ error }) => {
+        if (error) console.error('[Supabase] Approve transfer error:', error.message);
+      });
+    }
 
     // Update audit log pendingStatus
     setAuditLogs(prev =>
@@ -820,6 +1491,18 @@ export const InventoryProvider: React.FC<{ children: React.ReactNode }> = ({ chi
           : log
       )
     );
+    if (isSupabaseConfigured) {
+      supabase
+        .from('kv_audit_logs')
+        .update({ pending_status: 'Diluluskan' })
+        .eq('type', 'PINDAH')
+        .eq('store', transfer.sourceStore)
+        .eq('target_store', transfer.targetStore)
+        .eq('pending_status', 'Menunggu Kelulusan')
+        .then(({ error }) => {
+          if (error) console.error('[Supabase] Audit log approve transfer error:', error.message);
+        });
+    }
 
     addNotification(
       `[PINDAHAN DILULUSKAN] ${user.name} (${user.role}) meluluskan pindahan ${transfer.quantity} ${transfer.unit} "${transfer.sourceItemName}" daripada ${transfer.sourceStore} → ${transfer.targetStore}.`,
@@ -837,6 +1520,11 @@ export const InventoryProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     setPendingTransfers(prev =>
       prev.map(t => t.id === transferId ? { ...t, status: 'Ditolak' } : t)
     );
+    if (isSupabaseConfigured) {
+      supabase.from('kv_pending_transfers').update({ status: 'Ditolak' }).eq('id', transferId).then(({ error }) => {
+        if (error) console.error('[Supabase] Reject transfer error:', error.message);
+      });
+    }
     addNotification(
       `[PINDAHAN DITOLAK] Permohonan pindahan "${transfer.sourceItemName}" daripada ${transfer.sourceStore} → ${transfer.targetStore} telah ditolak.`,
       'tambah',
@@ -849,6 +1537,7 @@ export const InventoryProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     <InventoryContext.Provider
       value={{
         user,
+        pendingGoogleUser,
         userAccounts,
         orgSettings,
         items,
@@ -856,8 +1545,12 @@ export const InventoryProvider: React.FC<{ children: React.ReactNode }> = ({ chi
         notifications,
         auditLogs,
         pendingTransfers,
+        isSyncing,
         registerUser,
         loginWithPin,
+        loginWithGoogle,
+        linkGoogleAccount,
+        createGoogleProfile,
         registerNewAccount,
         addUserAccount,
         updateUserPin,

@@ -3,7 +3,18 @@ import { useInventory } from '../context/InventoryContext';
 import type { UserRole, WorkshopType, UserAccount } from '../types';
 
 export const RegisterPage: React.FC = () => {
-  const { userAccounts, loginWithPin, registerNewAccount, theme, toggleTheme } = useInventory();
+  const {
+    userAccounts,
+    pendingGoogleUser,
+    loginWithPin,
+    loginWithGoogle,
+    linkGoogleAccount,
+    createGoogleProfile,
+    registerNewAccount,
+    logout,
+    theme,
+    toggleTheme,
+  } = useInventory();
 
   // ── Tabs Navigasi: 'login' (Lalai / Default) | 'register' ──
   const [activeTab, setActiveTab] = useState<'login' | 'register'>('login');
@@ -25,6 +36,24 @@ export const RegisterPage: React.FC = () => {
   const [regPasscode, setRegPasscode] = useState('');
   const [regError, setRegError] = useState('');
   const [regSuccess, setRegSuccess] = useState('');
+  const [isSubmitting, setIsSubmitting] = useState(false);
+
+  // ── State Onboarding / Pautan Google OAuth ──
+  const [googleMode, setGoogleMode] = useState<'new' | 'link'>('new');
+  const [googleName, setGoogleName] = useState('');
+  const [googleRole, setGoogleRole] = useState<UserRole>('Pensyarah');
+  const [googleWorkshop, setGoogleWorkshop] = useState<WorkshopType>('Perakaunan');
+  const [googlePin, setGooglePin] = useState('');
+  const [googlePasscode, setGooglePasscode] = useState('');
+  const [linkAccountName, setLinkAccountName] = useState('');
+  const [linkPin, setLinkPin] = useState('');
+  const [googleError, setGoogleError] = useState('');
+
+  useEffect(() => {
+    if (pendingGoogleUser?.fullName && !googleName) {
+      setGoogleName(pendingGoogleUser.fullName);
+    }
+  }, [pendingGoogleUser, googleName]);
 
   // Tutup dropdown autocomplete apabila klik di luar
   useEffect(() => {
@@ -68,8 +97,9 @@ export const RegisterPage: React.FC = () => {
   };
 
   // ── Pengendali Log Masuk ──
-  const handleLoginSubmit = (e: React.FormEvent) => {
+  const handleLoginSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (isSubmitting) return;
     setLoginError('');
 
     const targetName = selectedAccount ? selectedAccount.name : searchName.trim();
@@ -83,15 +113,21 @@ export const RegisterPage: React.FC = () => {
       return;
     }
 
-    const result = loginWithPin(targetName, loginPin);
-    if (!result.success) {
-      setLoginError(result.message || 'Log masuk gagal. Sila semak PIN anda.');
+    setIsSubmitting(true);
+    try {
+      const result = await loginWithPin(targetName, loginPin);
+      if (!result.success) {
+        setLoginError(result.message || 'Log masuk gagal. Sila semak PIN anda.');
+      }
+    } finally {
+      setIsSubmitting(false);
     }
   };
 
   // ── Pengendali Pendaftaran Akaun Baharu ──
-  const handleRegisterSubmit = (e: React.FormEvent) => {
+  const handleRegisterSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (isSubmitting) return;
     setRegError('');
     setRegSuccess('');
 
@@ -105,22 +141,146 @@ export const RegisterPage: React.FC = () => {
       return;
     }
 
-    // Kawalan Keselamatan: Master Passcode untuk Ketua Bengkel & PIC
+    // Kawalan Keselamatan: Master Passcode untuk Ketua Bengkel & PIC (disahkan di server)
     if (regRole === 'Ketua Bengkel' || regRole === 'PIC') {
-      const MASTER_PASSCODE = 'KV123';
-      if (!regPasscode.trim() || regPasscode.trim().toUpperCase() !== MASTER_PASSCODE) {
-        setRegError('Kunci Pengesahan Bengkel (Master Passcode) tidak sah! Hanya kakitangan yang diberi kuasa boleh mendaftar peranan ini.');
+      if (!regPasscode.trim()) {
+        setRegError('Sila masukkan Kunci Pengesahan Bengkel (Master Passcode).');
         return;
       }
     }
 
-    const result = registerNewAccount(regName.trim(), regRole, regWorkshop, regPin);
-    if (!result.success) {
-      setRegError(result.message || 'Pendaftaran gagal.');
-    } else {
-      setRegSuccess('Pendaftaran berjaya! Mengarahkan ke Dashboard...');
+    setIsSubmitting(true);
+    try {
+      const result = await registerNewAccount(
+        regName.trim(),
+        regRole,
+        regWorkshop,
+        regPin,
+        regPasscode.trim() || undefined
+      );
+      if (!result.success) {
+        setRegError(result.message || 'Pendaftaran gagal.');
+      } else {
+        setRegSuccess('Pendaftaran berjaya! Mengarahkan ke Dashboard...');
+      }
+    } finally {
+      setIsSubmitting(false);
     }
   };
+
+  // ── Pengendali Google OAuth ──
+  const handleGoogleLoginClick = async () => {
+    if (isSubmitting) return;
+    setLoginError('');
+    setRegError('');
+    setIsSubmitting(true);
+    try {
+      const res = await loginWithGoogle();
+      if (!res.success) {
+        if (activeTab === 'login') {
+          setLoginError(res.message || 'Log masuk Google gagal.');
+        } else {
+          setRegError(res.message || 'Log masuk Google gagal.');
+        }
+        setIsSubmitting(false);
+      }
+    } catch {
+      setIsSubmitting(false);
+    }
+  };
+
+  const handleLinkGoogleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (isSubmitting) return;
+    setGoogleError('');
+    if (!linkAccountName.trim()) {
+      setGoogleError('Sila pilih nama akaun sedia ada anda.');
+      return;
+    }
+    if (!/^\d{4}$/.test(linkPin)) {
+      setGoogleError('PIN mestilah tepat 4-digit nombor.');
+      return;
+    }
+    setIsSubmitting(true);
+    try {
+      const res = await linkGoogleAccount(linkAccountName.trim(), linkPin);
+      if (!res.success) {
+        setGoogleError(res.message || 'Gagal memautkan akaun Google.');
+      }
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  const handleCreateGoogleProfileSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (isSubmitting) return;
+    setGoogleError('');
+    if (!googleName.trim()) {
+      setGoogleError('Sila masukkan nama penuh anda.');
+      return;
+    }
+    if (googlePin.trim() && !/^\d{4}$/.test(googlePin.trim())) {
+      setGoogleError('PIN mestilah tepat 4-digit nombor.');
+      return;
+    }
+    if ((googleRole === 'Ketua Bengkel' || googleRole === 'PIC') && !googlePasscode.trim()) {
+      setGoogleError('Sila masukkan Kunci Pengesahan Bengkel (Master Passcode).');
+      return;
+    }
+    setIsSubmitting(true);
+    try {
+      const res = await createGoogleProfile(
+        googleName.trim(),
+        googleRole,
+        googleWorkshop,
+        googlePin.trim() || undefined,
+        googlePasscode.trim() || undefined
+      );
+      if (!res.success) {
+        setGoogleError(res.message || 'Gagal mencipta profil Google.');
+      }
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  const renderGoogleDividerAndButton = (btnId: string) => (
+    <>
+      <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', margin: '0.35rem 0 0.15rem 0' }}>
+        <div style={{ flex: 1, height: '1px', background: 'var(--card-border)' }} />
+        <span style={{ fontSize: '0.78rem', color: 'var(--text-muted)', fontWeight: 500 }}>atau</span>
+        <div style={{ flex: 1, height: '1px', background: 'var(--card-border)' }} />
+      </div>
+      <button
+        id={btnId}
+        type="button"
+        onClick={handleGoogleLoginClick}
+        disabled={isSubmitting}
+        className="btn btn-secondary"
+        style={{
+          width: '100%',
+          minHeight: '44px',
+          padding: '0.7rem 1rem',
+          fontSize: '0.9rem',
+          fontWeight: 600,
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'center',
+          gap: '0.6rem',
+          borderRadius: '10px',
+        }}
+      >
+        <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true">
+          <path fill="#4285F4" d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.665-5.17 3.665-9.17Z" />
+          <path fill="#34A853" d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.88-3.05c-1.08.72-2.45 1.16-4.05 1.16-3.12 0-5.77-2.11-6.72-4.96H1.29v3.14C3.26 21.3 7.31 24 12 24Z" />
+          <path fill="#FBBC05" d="M5.28 14.24c-.24-.72-.38-1.49-.38-2.24s.14-1.52.38-2.24V6.62H1.29C.47 8.24 0 10.06 0 12s.47 3.76 1.29 5.38l3.99-3.14Z" />
+          <path fill="#EA4335" d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.99 3.14c.95-2.85 3.6-4.96 6.72-4.96Z" />
+        </svg>
+        <span>Teruskan dengan Google</span>
+      </button>
+    </>
+  );
 
   return (
     <div className="auth-wrapper" style={{ minHeight: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '1.5rem', position: 'relative' }}>
@@ -150,6 +310,274 @@ export const RegisterPage: React.FC = () => {
           </p>
         </div>
 
+        {/* ── 0. BORANG ONBOARDING / PAUTAN GOOGLE OAUTH (JIKA BELUM DIPAUTKAN) ── */}
+        {pendingGoogleUser ? (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '1.15rem' }}>
+            <div style={{
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              gap: '0.75rem',
+              padding: '0.75rem 1rem',
+              borderRadius: '10px',
+              background: 'rgba(99, 102, 241, 0.12)',
+              border: '1px solid rgba(99, 102, 241, 0.3)',
+              flexWrap: 'wrap',
+            }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem', minWidth: 0 }}>
+                {pendingGoogleUser.avatarUrl && (
+                  <img
+                    src={pendingGoogleUser.avatarUrl}
+                    alt="Google Avatar"
+                    style={{ width: '36px', height: '36px', borderRadius: '50%', objectFit: 'cover', flexShrink: 0 }}
+                  />
+                )}
+                <div style={{ minWidth: 0 }}>
+                  <div style={{ fontSize: '0.82rem', fontWeight: 700, color: 'var(--text-primary)' }}>
+                    Akaun Google Disahkan
+                  </div>
+                  <div style={{ fontSize: '0.76rem', color: 'var(--text-secondary)', wordBreak: 'break-word' }}>
+                    {pendingGoogleUser.email}
+                  </div>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={logout}
+                className="btn btn-secondary"
+                style={{ fontSize: '0.76rem', padding: '0.4rem 0.75rem', minHeight: '36px' }}
+              >
+                Log Keluar
+              </button>
+            </div>
+
+            <div style={{
+              display: 'grid',
+              gridTemplateColumns: '1fr 1fr',
+              background: 'rgba(15, 23, 42, 0.6)',
+              borderRadius: '10px',
+              padding: '0.3rem',
+              gap: '0.3rem',
+              border: '1px solid rgba(255, 255, 255, 0.08)',
+            }}>
+              <button
+                type="button"
+                onClick={() => { setGoogleMode('new'); setGoogleError(''); }}
+                style={{
+                  padding: '0.6rem 0.5rem',
+                  borderRadius: '8px',
+                  border: 'none',
+                  fontSize: '0.82rem',
+                  fontWeight: googleMode === 'new' ? 700 : 500,
+                  background: googleMode === 'new' ? 'linear-gradient(135deg, #0891b2, #06b6d4)' : 'transparent',
+                  color: googleMode === 'new' ? '#ffffff' : 'var(--text-secondary)',
+                  cursor: 'pointer',
+                }}
+              >
+                📝 Daftar Profil Baharu
+              </button>
+              <button
+                type="button"
+                onClick={() => { setGoogleMode('link'); setGoogleError(''); }}
+                style={{
+                  padding: '0.6rem 0.5rem',
+                  borderRadius: '8px',
+                  border: 'none',
+                  fontSize: '0.82rem',
+                  fontWeight: googleMode === 'link' ? 700 : 500,
+                  background: googleMode === 'link' ? 'linear-gradient(135deg, #4f46e5, #6366f1)' : 'transparent',
+                  color: googleMode === 'link' ? '#ffffff' : 'var(--text-secondary)',
+                  cursor: 'pointer',
+                }}
+              >
+                🔗 Pautkan Akaun PIN
+              </button>
+            </div>
+
+            {googleError && (
+              <div style={{
+                background: 'rgba(239, 68, 68, 0.15)',
+                border: '1px solid rgba(239, 68, 68, 0.4)',
+                borderRadius: '8px',
+                padding: '0.75rem 1rem',
+                color: '#fca5a5',
+                fontSize: '0.85rem',
+                display: 'flex',
+                alignItems: 'center',
+                gap: '0.5rem',
+              }}>
+                <span>⚠️</span>
+                <span>{googleError}</span>
+              </div>
+            )}
+
+            {googleMode === 'link' ? (
+              <form onSubmit={handleLinkGoogleSubmit} className="auth-form" style={{ display: 'flex', flexDirection: 'column', gap: '1.1rem' }}>
+                <div className="form-group">
+                  <label htmlFor="google-link-name" style={{ display: 'block', marginBottom: '0.4rem', fontWeight: 600, fontSize: '0.85rem', color: 'var(--text-secondary)' }}>
+                    Pilih Akaun Sedia Ada *
+                  </label>
+                  <select
+                    id="google-link-name"
+                    className="input-field select-field"
+                    value={linkAccountName}
+                    onChange={(e) => setLinkAccountName(e.target.value)}
+                    required
+                  >
+                    <option value="">-- Pilih nama anda --</option>
+                    {userAccounts.map(acc => (
+                      <option key={acc.id} value={acc.name}>
+                        {acc.name} ({acc.role} • {acc.workshop})
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div className="form-group">
+                  <label htmlFor="google-link-pin" style={{ display: 'block', marginBottom: '0.4rem', fontWeight: 600, fontSize: '0.85rem', color: 'var(--text-secondary)' }}>
+                    Masukkan PIN 4-Digit Akaun Sedia Ada *
+                  </label>
+                  <input
+                    id="google-link-pin"
+                    type="password"
+                    maxLength={4}
+                    className="input-field"
+                    placeholder="••••"
+                    value={linkPin}
+                    onChange={(e) => setLinkPin(e.target.value.replace(/\D/g, ''))}
+                    required
+                    style={{ fontSize: '1.15rem', letterSpacing: '0.35em', textAlign: 'center' }}
+                  />
+                </div>
+
+                <button
+                  id="google-link-submit-btn"
+                  type="submit"
+                  disabled={isSubmitting}
+                  className="btn"
+                  style={{
+                    width: '100%',
+                    minHeight: '44px',
+                    padding: '0.75rem',
+                    fontSize: '0.95rem',
+                    fontWeight: 700,
+                    background: 'linear-gradient(135deg, #4f46e5, #6366f1)',
+                    boxShadow: '0 4px 15px rgba(79, 70, 229, 0.4)',
+                  }}
+                >
+                  Pautkan & Masuk Sistem ➔
+                </button>
+              </form>
+            ) : (
+              <form onSubmit={handleCreateGoogleProfileSubmit} className="auth-form" style={{ display: 'flex', flexDirection: 'column', gap: '1.1rem' }}>
+                <div className="form-group">
+                  <label htmlFor="google-new-name" style={{ display: 'block', marginBottom: '0.4rem', fontWeight: 600, fontSize: '0.85rem', color: 'var(--text-secondary)' }}>
+                    Nama Penuh *
+                  </label>
+                  <input
+                    id="google-new-name"
+                    type="text"
+                    className="input-field"
+                    placeholder="Contoh: Encik Ahmad Zaki"
+                    value={googleName}
+                    onChange={(e) => setGoogleName(e.target.value)}
+                    required
+                  />
+                </div>
+
+                <div className="form-group">
+                  <label htmlFor="google-new-role" style={{ display: 'block', marginBottom: '0.4rem', fontWeight: 600, fontSize: '0.85rem', color: 'var(--text-secondary)' }}>
+                    Peranan (Role) *
+                  </label>
+                  <select
+                    id="google-new-role"
+                    className="input-field select-field"
+                    value={googleRole}
+                    onChange={(e) => setGoogleRole(e.target.value as UserRole)}
+                  >
+                    <option value="Pensyarah">Pensyarah (Peminjam sahaja)</option>
+                    <option value="PIC">PIC Stor (Urus stor sendiri)</option>
+                    <option value="Ketua Bengkel">Ketua Bengkel (Urus & Lulus Pinjaman)</option>
+                  </select>
+                </div>
+
+                <div className="form-group">
+                  <label htmlFor="google-new-workshop" style={{ display: 'block', marginBottom: '0.4rem', fontWeight: 600, fontSize: '0.85rem', color: 'var(--text-secondary)' }}>
+                    Bengkel *
+                  </label>
+                  <select
+                    id="google-new-workshop"
+                    className="input-field select-field"
+                    value={googleWorkshop}
+                    onChange={(e) => setGoogleWorkshop(e.target.value as WorkshopType)}
+                  >
+                    <option value="Perakaunan">Perakaunan</option>
+                    <option value="Teknologi Penyejukan dan Penyamanan Udara">Teknologi Penyejukan dan Penyamanan Udara (TPPU)</option>
+                    <option value="Teknologi Automotif">Teknologi Automotif</option>
+                    <option value="Pengurusan Perniagaan">Pengurusan Perniagaan</option>
+                  </select>
+                </div>
+
+                <div className="form-group">
+                  <label htmlFor="google-new-pin" style={{ display: 'block', marginBottom: '0.4rem', fontWeight: 600, fontSize: '0.85rem', color: 'var(--text-secondary)' }}>
+                    PIN 4-Digit (Pilihan — untuk log masuk PIN)
+                  </label>
+                  <input
+                    id="google-new-pin"
+                    type="password"
+                    maxLength={4}
+                    className="input-field"
+                    placeholder="Kosongkan jika guna Google sahaja"
+                    value={googlePin}
+                    onChange={(e) => setGooglePin(e.target.value.replace(/\D/g, ''))}
+                    style={{ fontSize: '1rem', letterSpacing: '0.2em', textAlign: 'center' }}
+                  />
+                </div>
+
+                {(googleRole === 'Ketua Bengkel' || googleRole === 'PIC') && (
+                  <div className="form-group" style={{
+                    background: 'rgba(245, 158, 11, 0.08)',
+                    border: '1px solid rgba(245, 158, 11, 0.3)',
+                    padding: '0.85rem',
+                    borderRadius: '8px',
+                  }}>
+                    <label htmlFor="google-new-passcode" style={{ display: 'block', marginBottom: '0.35rem', fontWeight: 700, fontSize: '0.82rem', color: '#fbbf24' }}>
+                      🔒 Kunci Pengesahan Bengkel (Master Passcode) *
+                    </label>
+                    <input
+                      id="google-new-passcode"
+                      type="password"
+                      className="input-field"
+                      placeholder="Masukkan passcode bengkel"
+                      value={googlePasscode}
+                      onChange={(e) => setGooglePasscode(e.target.value)}
+                      required
+                    />
+                  </div>
+                )}
+
+                <button
+                  id="google-create-submit-btn"
+                  type="submit"
+                  disabled={isSubmitting}
+                  className="btn"
+                  style={{
+                    width: '100%',
+                    minHeight: '44px',
+                    padding: '0.75rem',
+                    fontSize: '0.95rem',
+                    fontWeight: 700,
+                    background: 'linear-gradient(135deg, #0891b2, #06b6d4)',
+                    boxShadow: '0 4px 15px rgba(6, 182, 212, 0.35)',
+                  }}
+                >
+                  Simpan Profil & Masuk Sistem ➔
+                </button>
+              </form>
+            )}
+          </div>
+        ) : (
+        <>
         {/* ── 1. TABS NAVIGASI UTAMA [ Log Masuk ] | [ Daftar Akaun Baharu ] ── */}
         <div style={{
           display: 'grid',
@@ -426,6 +854,7 @@ export const RegisterPage: React.FC = () => {
             >
               Masuk Sistem <span>➔</span>
             </button>
+            {renderGoogleDividerAndButton('google-login-btn')}
           </form>
         )}
 
@@ -581,7 +1010,10 @@ export const RegisterPage: React.FC = () => {
             >
               Daftar & Terus Masuk <span>➔</span>
             </button>
+            {renderGoogleDividerAndButton('google-register-btn')}
           </form>
+        )}
+        </>
         )}
       </div>
     </div>
