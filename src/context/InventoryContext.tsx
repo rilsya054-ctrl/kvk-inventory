@@ -1084,14 +1084,14 @@ export const InventoryProvider: React.FC<{ children: React.ReactNode }> = ({ chi
   const requestBorrow = (itemId: string, quantity: number, purpose: string, tarikhJangkaPulang?: string, tarikhMahuPinjam?: string) => {
     if (!user || !user.selectedStore) return;
     const item = items.find(i => i.id === itemId);
-    if (!item) return;
+    if (!item || item.workshop !== user.workshop || quantity <= 0) return;
 
     const isBarangLuak = item.kategori === 'habis_pakai';
     const newTransaction: Transaction = {
       id: generateId(),
       itemId,
       itemName: item.name,
-      store: user.selectedStore,
+      store: item.store,
       workshop: user.workshop,
       borrowerName: user.name,
       borrowerRole: user.role,
@@ -1107,14 +1107,18 @@ export const InventoryProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     setTransactions(prev => [newTransaction, ...prev]);
     if (isSupabaseConfigured) {
       supabase.from('kv_transactions').insert(mapTransactionToDb(newTransaction)).then(({ error }) => {
-        if (error) console.error('[Supabase] Transaction insert error:', error.message);
+        if (error) {
+          console.error('[Supabase] Transaction insert error:', error.message);
+          setTransactions(prev => prev.filter(t => t.id !== newTransaction.id));
+          alert(`Gagal menghantar permohonan ke pangkalan data: ${error.message}`);
+        }
       });
     }
 
     addNotification(
       `[${isBarangLuak ? 'PENGAMBILAN' : 'PINJAMAN'}] Permohonan ${isBarangLuak ? 'ambil' : 'pinjam'} "${item.name}" (${quantity} ${item.unit}) oleh ${user.role} ${user.name} sedang menunggu kelulusan Ketua Bengkel.`,
       'pinjam',
-      user.selectedStore,
+      item.store,
       user.workshop
     );
   };
@@ -1122,7 +1126,7 @@ export const InventoryProvider: React.FC<{ children: React.ReactNode }> = ({ chi
   const approveTransaction = (id: string) => {
     if (!user || (user.role !== 'Ketua Bengkel' && user.role !== 'PIC')) return;
     const transaction = transactions.find(t => t.id === id);
-    if (!transaction) return;
+    if (!transaction || transaction.workshop !== user.workshop || transaction.status !== 'Menunggu Kelulusan') return;
 
     // Check inventory quantity
     const item = items.find(i => i.id === transaction.itemId);
@@ -1158,12 +1162,28 @@ export const InventoryProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       )
     );
     if (isSupabaseConfigured) {
-      supabase.from('kv_inventory_items').update({ quantity: updatedItem.quantity }).eq('id', item.id).then(({ error }) => {
-        if (error) console.error('[Supabase] Item quantity update error:', error.message);
-      });
-      supabase.from('kv_transactions').update({ status: nextStatus }).eq('id', id).then(({ error }) => {
-        if (error) console.error('[Supabase] Transaction approve error:', error.message);
-      });
+      supabase
+        .from('kv_inventory_items')
+        .update({ quantity: updatedItem.quantity })
+        .eq('id', item.id)
+        .eq('workshop', user.workshop)
+        .then(({ error }) => {
+          if (error) {
+            console.error('[Supabase] Item quantity update error:', error.message);
+            syncAllFromSupabase();
+          }
+        });
+      supabase
+        .from('kv_transactions')
+        .update({ status: nextStatus })
+        .eq('id', id)
+        .eq('workshop', user.workshop)
+        .then(({ error }) => {
+          if (error) {
+            console.error('[Supabase] Transaction approve error:', error.message);
+            syncAllFromSupabase();
+          }
+        });
     }
 
     const isLapse = item.kategori === 'habis_pakai';
@@ -1188,15 +1208,23 @@ export const InventoryProvider: React.FC<{ children: React.ReactNode }> = ({ chi
   const rejectTransaction = (id: string) => {
     if (!user || (user.role !== 'Ketua Bengkel' && user.role !== 'PIC')) return;
     const transaction = transactions.find(t => t.id === id);
-    if (!transaction) return;
+    if (!transaction || transaction.workshop !== user.workshop || transaction.status !== 'Menunggu Kelulusan') return;
 
     setTransactions(prev =>
       prev.map(t => (t.id === id ? { ...t, status: 'Ditolak' } : t))
     );
     if (isSupabaseConfigured) {
-      supabase.from('kv_transactions').update({ status: 'Ditolak' }).eq('id', id).then(({ error }) => {
-        if (error) console.error('[Supabase] Transaction reject error:', error.message);
-      });
+      supabase
+        .from('kv_transactions')
+        .update({ status: 'Ditolak' })
+        .eq('id', id)
+        .eq('workshop', user.workshop)
+        .then(({ error }) => {
+          if (error) {
+            console.error('[Supabase] Transaction reject error:', error.message);
+            syncAllFromSupabase();
+          }
+        });
     }
 
     addNotification(
@@ -1210,7 +1238,7 @@ export const InventoryProvider: React.FC<{ children: React.ReactNode }> = ({ chi
   const returnItems = (id: string) => {
     if (!user || (user.role !== 'Ketua Bengkel' && user.role !== 'PIC')) return;
     const transaction = transactions.find(t => t.id === id);
-    if (!transaction) return;
+    if (!transaction || transaction.workshop !== user.workshop || transaction.status !== 'Diluluskan') return;
 
     const item = items.find(i => i.id === transaction.itemId);
     if (!item) return;
@@ -1238,12 +1266,28 @@ export const InventoryProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       )
     );
     if (isSupabaseConfigured) {
-      supabase.from('kv_inventory_items').update({ quantity: updatedItem.quantity }).eq('id', item.id).then(({ error }) => {
-        if (error) console.error('[Supabase] Item return quantity error:', error.message);
-      });
-      supabase.from('kv_transactions').update({ status: 'Telah Dipulangkan', date_returned: dateReturned }).eq('id', id).then(({ error }) => {
-        if (error) console.error('[Supabase] Transaction return error:', error.message);
-      });
+      supabase
+        .from('kv_inventory_items')
+        .update({ quantity: updatedItem.quantity })
+        .eq('id', item.id)
+        .eq('workshop', user.workshop)
+        .then(({ error }) => {
+          if (error) {
+            console.error('[Supabase] Item return quantity error:', error.message);
+            syncAllFromSupabase();
+          }
+        });
+      supabase
+        .from('kv_transactions')
+        .update({ status: 'Telah Dipulangkan', date_returned: dateReturned })
+        .eq('id', id)
+        .eq('workshop', user.workshop)
+        .then(({ error }) => {
+          if (error) {
+            console.error('[Supabase] Transaction return error:', error.message);
+            syncAllFromSupabase();
+          }
+        });
     }
 
     addNotification(
