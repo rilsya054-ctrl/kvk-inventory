@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
+﻿import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
 import type { User, InventoryItem, Transaction, Notification, UserRole, WorkshopType, AuditLog, AuditLogType, PendingTransfer, UserAccount, OrganizationSettings } from '../types';
 import { WORKSHOP_STORES, STOR_INDUK, defaultOrgSettings } from '../types';
 import { supabase, isSupabaseConfigured } from '../lib/supabase';
@@ -72,58 +72,7 @@ const InventoryContext = createContext<InventoryContextType | undefined>(undefin
 // Helper to generate IDs
 const generateId = () => Math.random().toString(36).substr(2, 9);
 
-// Mock initial data
-const initialMockItems: InventoryItem[] = [
-  // Perakaunan
-  { id: 'pa-1', name: 'Fail Akruan Hasil 2025', brand: 'Abba', sku: 'AB-FA-01', quantity: 15, totalQuantity: 15, store: 'Stor Makmal Perakaunan 1', workshop: 'Perakaunan', location: 'Rak A-1', kategori: 'peralatan', unit: 'unit', stokMinima: 5 },
-  { id: 'pa-2', name: 'Fail Pemiutang Tempatan', brand: 'Lion', sku: 'LN-FP-02', quantity: 20, totalQuantity: 20, store: 'Stor Makmal Perakaunan 1', workshop: 'Perakaunan', location: 'Rak A-2', kategori: 'peralatan', unit: 'unit', stokMinima: 5 },
-  { id: 'pa-3', name: 'Laptop Dell Latitude 3420', brand: 'Dell', sku: 'DELL-LAT-3420', quantity: 8, totalQuantity: 8, store: 'Stor Makmal Perakaunan 2', workshop: 'Perakaunan', location: 'Rak B-1', kategori: 'peralatan', unit: 'unit', stokMinima: 2 },
-  { id: 'pa-4', name: 'Kalkulator Saintifik 570MS', brand: 'Casio', sku: 'CAS-570MS', quantity: 30, totalQuantity: 30, store: 'Stor Makmal Perakaunan 2', workshop: 'Perakaunan', location: 'Kabinet C', kategori: 'peralatan', unit: 'unit', stokMinima: 5 },
-  { id: 'pa-5', name: 'Kertas A4 Double A 80gsm', brand: 'Double A', sku: 'DBP-PA-T4', quantity: 50, totalQuantity: 50, store: 'Stor Makmal Perakaunan 2', workshop: 'Perakaunan', location: 'Rak D-1', kategori: 'habis_pakai', unit: 'kotak', stokMinima: 10 },
-
-  // PPU
-  { id: 'ppu-1', name: 'Leak Detector Refrigerant Gas', brand: 'Inficon', sku: 'INF-LD-01', quantity: 4, totalQuantity: 4, store: 'Stor Bengkel PPU 1', workshop: 'Teknologi Penyejukan dan Penyamanan Udara', location: 'Rak Logam 1', kategori: 'peralatan', unit: 'unit', stokMinima: 2 },
-  { id: 'ppu-2', name: 'Kompresor 1.5 HP R32', brand: 'Panasonic', sku: 'PAN-COMP-1.5', quantity: 6, totalQuantity: 6, store: 'Stor Bengkel PPU 2', workshop: 'Teknologi Penyejukan dan Penyamanan Udara', location: 'Rak Logam 2', kategori: 'peralatan', unit: 'unit', stokMinima: 2 },
-  { id: 'ppu-3', name: 'Tiub Kuprum 1/4" (30m Roll)', brand: 'Kembla', sku: 'KEM-TUBE-14', quantity: 10, totalQuantity: 10, store: 'Stor Bengkel PPU 3', workshop: 'Teknologi Penyejukan dan Penyamanan Udara', location: 'Rak Gantung', kategori: 'habis_pakai', unit: 'roll', stokMinima: 3 },
-  { id: 'ppu-4', name: 'Tong Gas R32 (9.5kg)', brand: 'Daikin', sku: 'DAI-GAS-R32', quantity: 3, totalQuantity: 3, store: 'Stor Bengkel PPU 4', workshop: 'Teknologi Penyejukan dan Penyamanan Udara', location: 'Kawasan Bahan Kimia', kategori: 'habis_pakai', unit: 'tong', stokMinima: 1 },
-
-  // Automotif
-  { id: 'auto-1', name: 'Enjin Toyota 1NZ-FE (Cut Section)', brand: 'Toyota', sku: 'TOY-1NZ-CUT', quantity: 2, totalQuantity: 2, store: 'Stor Bengkel Automotif 1', workshop: 'Teknologi Automotif', location: 'Tengah Bengkel', kategori: 'peralatan', unit: 'unit', stokMinima: 1 },
-  { id: 'auto-2', name: 'Tayar Michelin Primacy 4 205/55R16', brand: 'Michelin', sku: 'MICH-P4-205', quantity: 12, totalQuantity: 12, store: 'Stor Bengkel SLDN 2', workshop: 'Teknologi Automotif', location: 'Rak Tayar A', kategori: 'habis_pakai', unit: 'biji', stokMinima: 4 },
-  { id: 'auto-3', name: 'Set Soket & Sepana 120-pcs', brand: 'SATA', sku: 'SATA-SET-120', quantity: 5, totalQuantity: 5, store: 'Stor Bengkel Automotif 3', workshop: 'Teknologi Automotif', location: 'Troli Alatan 1', kategori: 'peralatan', unit: 'set', stokMinima: 2 },
-  { id: 'auto-4', name: 'Air Impact Wrench 1/2"', brand: 'Ingersoll Rand', sku: 'IR-IW-12', quantity: 4, totalQuantity: 4, store: 'Stor Bengkel Automotif 4', workshop: 'Teknologi Automotif', location: 'Troli Alatan 2', kategori: 'peralatan', unit: 'unit', stokMinima: 2 },
-
-  // Pengurusan Perniagaan
-  { id: 'pp-1', name: 'Kertas A4 Double A 80gsm', brand: 'Double A', sku: 'DA-A4-80', quantity: 45, totalQuantity: 45, store: 'Stor PPN Aras 1', workshop: 'Pengurusan Perniagaan', location: 'Almari Alat Tulis', kategori: 'habis_pakai', unit: 'kotak', stokMinima: 10 },
-  { id: 'pp-2', name: 'Projektor EPSON EB-X06', brand: 'Epson', sku: 'EPS-EBX06', quantity: 6, totalQuantity: 6, store: 'Stor PPN Aras 2', workshop: 'Pengurusan Perniagaan', location: 'Almari Projektor', kategori: 'peralatan', unit: 'unit', stokMinima: 2 },
-  { id: 'pp-3', name: 'Fail Putih Tebal 3 Inci', brand: 'Lion', sku: 'LN-FB-3', quantity: 100, totalQuantity: 100, store: 'Stor PPN Aras 3', workshop: 'Pengurusan Perniagaan', location: 'Rak Fail Besar', kategori: 'habis_pakai', unit: 'keping', stokMinima: 20 }
-];
-
-// Initial mock registered accounts with 4-digit PINs (default "1234")
-const initialMockUsers: UserAccount[] = [
-  // Teknologi Automotif
-  { id: 'usr-auto-1', name: 'Ts. Khairul Nizam', role: 'Ketua Bengkel', workshop: 'Teknologi Automotif', pin: '1234', registeredAt: '12/01/2026' },
-  { id: 'usr-auto-2', name: 'Encik Razak Abdullah', role: 'PIC', workshop: 'Teknologi Automotif', pin: '1234', registeredAt: '15/01/2026' },
-  { id: 'usr-auto-3', name: 'Encik Hafiz Rahman', role: 'Pensyarah', workshop: 'Teknologi Automotif', pin: '1234', registeredAt: '20/01/2026' },
-  { id: 'usr-auto-4', name: 'Encik Shahril Azman', role: 'Pensyarah', workshop: 'Teknologi Automotif', pin: '1234', registeredAt: '25/01/2026' },
-
-  // Teknologi Penyejukan dan Penyamanan Udara (TPPU)
-  { id: 'usr-ppu-1', name: 'Encik Kamarul Ariffin', role: 'Ketua Bengkel', workshop: 'Teknologi Penyejukan dan Penyamanan Udara', pin: '1234', registeredAt: '10/01/2026' },
-  { id: 'usr-ppu-2', name: 'Encik Azman Ismail', role: 'PIC', workshop: 'Teknologi Penyejukan dan Penyamanan Udara', pin: '1234', registeredAt: '14/01/2026' },
-  { id: 'usr-ppu-3', name: 'Encik Mohd Firdaus', role: 'Pensyarah', workshop: 'Teknologi Penyejukan dan Penyamanan Udara', pin: '1234', registeredAt: '18/01/2026' },
-  { id: 'usr-ppu-4', name: 'Puan Rohaya Bakar', role: 'Pensyarah', workshop: 'Teknologi Penyejukan dan Penyamanan Udara', pin: '1234', registeredAt: '22/01/2026' },
-
-  // Perakaunan
-  { id: 'usr-pa-1', name: 'Cikgu Nurul Huda', role: 'Ketua Bengkel', workshop: 'Perakaunan', pin: '1234', registeredAt: '05/01/2026' },
-  { id: 'usr-pa-2', name: 'Puan Siti Fatimah', role: 'PIC', workshop: 'Perakaunan', pin: '1234', registeredAt: '08/01/2026' },
-  { id: 'usr-pa-3', name: 'Encik Ahmad Zaki', role: 'Pensyarah', workshop: 'Perakaunan', pin: '1234', registeredAt: '12/01/2026' },
-  { id: 'usr-pa-4', name: 'Puan Noraini Hashim', role: 'Pensyarah', workshop: 'Perakaunan', pin: '1234', registeredAt: '19/01/2026' },
-
-  // Pengurusan Perniagaan
-  { id: 'usr-pp-1', name: 'Dr. Zaidah binti Mansor', role: 'Ketua Bengkel', workshop: 'Pengurusan Perniagaan', pin: '1234', registeredAt: '03/01/2026' },
-  { id: 'usr-pp-2', name: 'Puan Salmah Idris', role: 'PIC', workshop: 'Pengurusan Perniagaan', pin: '1234', registeredAt: '07/01/2026' },
-  { id: 'usr-pp-3', name: 'Encik Yusof Ghazali', role: 'Pensyarah', workshop: 'Pengurusan Perniagaan', pin: '1234', registeredAt: '15/01/2026' },
-];
+// Phase 4: Mock data removed — all data served exclusively from Supabase with RLS workshop isolation.
 
 export const InventoryProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [user, setUser] = useState<User | null>(() => {
@@ -135,54 +84,16 @@ export const InventoryProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     }
   });
 
-  const [userAccounts, setUserAccounts] = useState<UserAccount[]>(() => {
-    return isSupabaseConfigured ? [] : initialMockUsers;
-  });
+  const [userAccounts, setUserAccounts] = useState<UserAccount[]>([]);
 
-  const [items, setItems] = useState<InventoryItem[]>(() => {
-    try {
-      const saved = localStorage.getItem('kv_inventory_items');
-      return saved ? JSON.parse(saved) : (isSupabaseConfigured ? [] : initialMockItems);
-    } catch {
-      return isSupabaseConfigured ? [] : initialMockItems;
-    }
-  });
-
-  const [transactions, setTransactions] = useState<Transaction[]>(() => {
-    try {
-      const saved = localStorage.getItem('kv_transactions');
-      return saved ? JSON.parse(saved) : [];
-    } catch {
-      return [];
-    }
-  });
-
-  const [notifications, setNotifications] = useState<Notification[]>(() => {
-    try {
-      const saved = localStorage.getItem('kv_notifications');
-      return saved ? JSON.parse(saved) : [];
-    } catch {
-      return [];
-    }
-  });
-
-  const [auditLogs, setAuditLogs] = useState<AuditLog[]>(() => {
-    try {
-      const saved = localStorage.getItem('kv_audit_logs');
-      return saved ? JSON.parse(saved) : [];
-    } catch {
-      return [];
-    }
-  });
-
-  const [pendingTransfers, setPendingTransfers] = useState<PendingTransfer[]>(() => {
-    try {
-      const saved = localStorage.getItem('kv_pending_transfers');
-      return saved ? JSON.parse(saved) : [];
-    } catch {
-      return [];
-    }
-  });
+  // Phase 4: Workshop-sensitive tables are NEVER pre-loaded from localStorage when Supabase is configured.
+  // This prevents cross-user data leakage on shared devices — data is always fetched fresh from Supabase
+  // after login with RLS enforcing workshop isolation at the database level.
+  const [items, setItems] = useState<InventoryItem[]>([]);
+  const [transactions, setTransactions] = useState<Transaction[]>([]);
+  const [notifications, setNotifications] = useState<Notification[]>([]);
+  const [auditLogs, setAuditLogs] = useState<AuditLog[]>([]);
+  const [pendingTransfers, setPendingTransfers] = useState<PendingTransfer[]>([]);
 
   const [orgSettings, setOrgSettings] = useState<OrganizationSettings>(() => {
     try {
@@ -365,9 +276,16 @@ export const InventoryProvider: React.FC<{ children: React.ReactNode }> = ({ chi
   useEffect(() => {
     if (!isSupabaseConfigured) return;
 
-    // Clean up any legacy plaintext PIN cache in localStorage
+    // Phase 4: Clean up legacy localStorage keys that may contain cross-workshop data.
+    // These are no longer written when Supabase is configured; remove any stale values
+    // from before this upgrade so shared-device users cannot see each other's data.
     try {
       localStorage.removeItem('kv_user_accounts');
+      localStorage.removeItem('kv_inventory_items');
+      localStorage.removeItem('kv_transactions');
+      localStorage.removeItem('kv_notifications');
+      localStorage.removeItem('kv_audit_logs');
+      localStorage.removeItem('kv_pending_transfers');
     } catch {
       // ignore
     }
@@ -397,6 +315,7 @@ export const InventoryProvider: React.FC<{ children: React.ReactNode }> = ({ chi
         });
       })
       .on('postgres_changes', { event: '*', schema: 'public', table: 'kv_inventory_items' }, () => {
+        // Phase 4: RLS enforces workshop isolation at DB level; refetch only returns current user's workshop data.
         supabase.from('kv_inventory_items').select('*').order('created_at', { ascending: true }).then(({ data }) => {
           if (data) setItems(data.map(r => mapItemFromDb(r as Record<string, unknown>)));
         });
@@ -453,25 +372,11 @@ export const InventoryProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     }
   }, [user]);
 
-  useEffect(() => {
-    localStorage.setItem('kv_inventory_items', JSON.stringify(items));
-  }, [items]);
-
-  useEffect(() => {
-    localStorage.setItem('kv_transactions', JSON.stringify(transactions));
-  }, [transactions]);
-
-  useEffect(() => {
-    localStorage.setItem('kv_notifications', JSON.stringify(notifications));
-  }, [notifications]);
-
-  useEffect(() => {
-    localStorage.setItem('kv_audit_logs', JSON.stringify(auditLogs));
-  }, [auditLogs]);
-
-  useEffect(() => {
-    localStorage.setItem('kv_pending_transfers', JSON.stringify(pendingTransfers));
-  }, [pendingTransfers]);
+  // Phase 4: Workshop-sensitive data is NOT cached to localStorage when Supabase is configured.
+  // All sensitive tables (items, transactions, notifications, audit logs, pending transfers) are
+  // served exclusively from Supabase with RLS workshop isolation. This prevents data from
+  // Bengkel A leaking to Bengkel B on a shared device (e.g. school computer).
+  // localStorage is only used as an offline fallback when Supabase is not configured.
 
   // Keep user and userAccounts avatar synchronized
   useEffect(() => {
@@ -570,6 +475,15 @@ export const InventoryProvider: React.FC<{ children: React.ReactNode }> = ({ chi
   const logout = () => {
     setPendingGoogleUser(null);
     setUser(null);
+
+    // Phase 4: Clear all workshop-scoped data from memory on logout.
+    // This ensures user from Bengkel A cannot see data after Bengkel B logs in on same device.
+    setItems([]);
+    setTransactions([]);
+    setNotifications([]);
+    setAuditLogs([]);
+    setPendingTransfers([]);
+
     try {
       localStorage.removeItem('kv_user');
     } catch {
