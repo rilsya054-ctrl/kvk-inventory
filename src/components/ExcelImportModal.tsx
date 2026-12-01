@@ -1,6 +1,7 @@
 import React, { useState, useCallback, useRef, useMemo } from 'react';
 import * as XLSX from 'xlsx';
 import { useInventory } from '../context/InventoryContext';
+import { getWorkshopCategories } from './WorkshopCategoryManager';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -16,10 +17,8 @@ interface ImportRow {
   jumlahStok: number | '';
   unit: string;
   hadStokMin: number | '';
-  brand: string;
-  sku: string;
-  seksyen: string;
   lokasi: string;
+  importedStatus?: string;
   // Parse status
   hasError: boolean;
   errorMsg: string;
@@ -49,25 +48,22 @@ const KATEGORI_LIST: [string, string][] = [
   ['ICT', 'Teknologi Maklumat & Komunikasi'],
 ];
 
-// 11 Standard Template Headers in order (Kolom A - Kolom K)
+// 7 Official Template Headers in order (selaras dengan Eksport Excel)
 const TEMPLATE_HEADERS = [
-  'NAMA BARANG',
-  'JENIS',
+  'BIL',
+  'NAMA ALATAN',
   'KATEGORI',
-  'KOD',
-  'BRAND',
-  'SKU',
-  'SEKSYEN',
-  'LOKASI',
-  'KUANTITI BAKI',
-  'HAD STOK MIN',
+  'KEDUDUKAN',
+  'BAKI STOK',
   'UNIT',
+  'STATUS',
 ];
 
 const TEMPLATE_SAMPLE_ROWS = [
-  ['Spanar Kombinasi 10mm', 'Peralatan', 'Alat Tangan', 'AT', 'Stanley', 'AT-001', 'WRENCH', 'RAK-A1', 10, 5, 'unit'],
-  ['Pita Elektrik 3M', 'Barang Luak', 'Alat Khas Elektrik', 'AKE', '3M', 'AKE-002', 'ELEKTRIK', 'RAK-B2', 50, 10, 'roll'],
-  ['Minyak Pelincir 4T 10W-40', 'Barang Luak', 'Pelincir', 'PL', 'Shell', 'PL-003', 'AUTOMOTIF', 'RAK-C3', 20, 5, 'botol'],
+  [1, 'Leak Detector Refrigerant Gas', 'INF', 'Rak Logam 1', 4, 'unit', 'Tersedia'],
+  [2, 'Spanar Kombinasi 10mm', 'AT', 'Rak Logam 2', 10, 'unit', 'Tersedia'],
+  [3, 'Pita Elektrik 3M', 'AKE', 'Rak Logam 3', 3, 'roll', 'Stok Rendah'],
+  [4, 'Gas Pendingin R32 (Silinder)', 'KGM', 'Rak Khas Gas', 0, 'tong', 'Kehabisan Stok'],
 ];
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
@@ -104,27 +100,31 @@ const extractUnitString = (val: unknown): string | null => {
   return null;
 };
 
-type TargetField = keyof Pick<
-  ImportRow,
+type TargetField =
+  | 'bil'
   | 'namaBarang'
   | 'jenis'
   | 'kategori'
   | 'kod'
-  | 'brand'
-  | 'sku'
-  | 'seksyen'
   | 'lokasi'
   | 'kuantitiBaki'
   | 'hadStokMin'
   | 'unit'
   | 'jumlahStok'
->;
+  | 'status';
 
 // Maps official & user Excel headers (lowercase trimmed) to internal fields
 const HEADER_MAP: Record<string, TargetField> = {
-  // NAMA BARANG (Kolom A)
-  'nama barang': 'namaBarang',
+  // BIL (diabaikan semasa simpan)
+  'bil': 'bil',
+  'no': 'bil',
+  'no.': 'bil',
+  'num': 'bil',
+  '#': 'bil',
+
+  // NAMA ALATAN / NAMA BARANG
   'nama alatan': 'namaBarang',
+  'nama barang': 'namaBarang',
   'nama item': 'namaBarang',
   'nama': 'namaBarang',
   'name': 'namaBarang',
@@ -132,68 +132,43 @@ const HEADER_MAP: Record<string, TargetField> = {
   'item': 'namaBarang',
   'item name': 'namaBarang',
 
-  // JENIS (Kolom B)
+  // JENIS (pilihan dalam fail Excel)
   'jenis': 'jenis',
   'jenis barang': 'jenis',
   'type': 'jenis',
   'item type': 'jenis',
 
-  // KATEGORI (Kolom C)
+  // KATEGORI (kod kategori e.g. INF, PAN, AT, AK)
   'kategori': 'kategori',
   'category': 'kategori',
   'nama kategori': 'kategori',
 
-  // KOD (Kolom D)
+  // KOD (sokongan fail lama)
   'kod': 'kod',
   'code': 'kod',
   'kod kategori': 'kod',
   'category code': 'kod',
 
-  // BRAND (Kolom E)
-  'brand': 'brand',
-  'jenama': 'brand',
-  'catatan / brand': 'brand',
-  'catatan/brand': 'brand',
-  'catatan / sub': 'brand',
-  'catatan/sub': 'brand',
-  'catatan': 'brand',
-  'sub': 'brand',
-  'make': 'brand',
-
-  // SKU (Kolom F)
-  'sku': 'sku',
-  'kod / sku': 'sku',
-  'kod/sku': 'sku',
-  'kod alatan': 'sku',
-  'sku code': 'sku',
-  'item code': 'sku',
-  'kod item': 'sku',
-
-  // SEKSYEN (Kolom G)
-  'seksyen': 'seksyen',
-  'section': 'seksyen',
-  'bahagian': 'seksyen',
-
-  // LOKASI (Kolom H)
-  'lokasi': 'lokasi',
+  // KEDUDUKAN / LOKASI
   'kedudukan': 'lokasi',
   'kedudukan rak': 'lokasi',
+  'lokasi': 'lokasi',
   'rak': 'lokasi',
   'location': 'lokasi',
   'shelf': 'lokasi',
   'rack': 'lokasi',
 
-  // KUANTITI BAKI (Kolom I)
+  // BAKI STOK / KUANTITI BAKI
+  'baki stok': 'kuantitiBaki',
   'kuantiti baki': 'kuantitiBaki',
   'baki kuantiti': 'kuantitiBaki',
   'kuantiti': 'kuantitiBaki',
-  'baki stok': 'kuantitiBaki',
   'baki': 'kuantitiBaki',
   'quantity': 'kuantitiBaki',
   'qty': 'kuantitiBaki',
   'balance': 'kuantitiBaki',
 
-  // HAD STOK MIN (Kolom J)
+  // HAD STOK MIN (pilihan dalam fail Excel)
   'had stok min': 'hadStokMin',
   'had stok minima': 'hadStokMin',
   'had min': 'hadStokMin',
@@ -205,24 +180,28 @@ const HEADER_MAP: Record<string, TargetField> = {
   'minimum': 'hadStokMin',
   'min': 'hadStokMin',
 
-  // UNIT (Kolom K)
+  // UNIT
   'unit': 'unit',
   'unit ukuran': 'unit',
   'uom': 'unit',
 
-  // JUMLAH STOK (Optional field)
+  // JUMLAH STOK (pilihan)
   'jumlah stok': 'jumlahStok',
   'jumlah': 'jumlahStok',
   'total stock': 'jumlahStok',
   'total quantity': 'jumlahStok',
   'total': 'jumlahStok',
+
+  // STATUS (rujukan paparan sahaja; status sebenar dikira automatik)
+  'status': 'status',
+  'keadaan': 'status',
 };
 
 // Robust dynamic header resolver: strips parenthetical notes, normalizes whitespace, and matches keywords
 const resolveHeaderField = (header: string): TargetField | null => {
   if (!header || typeof header !== 'string') return null;
 
-  // 1. Strip notes in parentheses e.g. "KUANTITI BAKI (Nilai angka)" -> "KUANTITI BAKI"
+  // 1. Strip notes in parentheses e.g. "BAKI STOK (Angka)" -> "BAKI STOK"
   const withoutBrackets = header.replace(/\(.*?\)/g, '').trim();
   const clean = withoutBrackets.toLowerCase().replace(/[\r\n\t_]+/g, ' ').replace(/\s+/g, ' ').trim();
 
@@ -232,6 +211,7 @@ const resolveHeaderField = (header: string): TargetField | null => {
   if (HEADER_MAP[rawClean]) return HEADER_MAP[rawClean];
 
   // 2. Keyword heuristic matching (order matters)
+  if (clean === 'bil' || clean === 'no' || clean === 'no.') return 'bil';
   if (clean.includes('baki') || clean.includes('kuantiti') || clean.includes('quantity') || clean.includes('qty')) {
     if (clean.includes('min')) return 'hadStokMin';
     if (clean.includes('jumlah') || clean.includes('total')) return 'jumlahStok';
@@ -242,12 +222,10 @@ const resolveHeaderField = (header: string): TargetField | null => {
   if (clean.includes('nama') || clean.includes('item') || clean === 'alatan') return 'namaBarang';
   if (clean.includes('jenis') || clean === 'type') return 'jenis';
   if (clean === 'kod' || clean === 'code' || clean === 'kod kategori') return 'kod';
-  if (clean.includes('sku') || clean === 'kod alatan') return 'sku';
   if (clean.includes('kategori') || clean.includes('category')) return 'kategori';
-  if (clean.includes('brand') || clean.includes('jenama') || clean.includes('catatan') || clean === 'sub') return 'brand';
-  if (clean.includes('seksyen') || clean.includes('section') || clean.includes('bahagian')) return 'seksyen';
   if (clean.includes('lokasi') || clean.includes('kedudukan') || clean.includes('location') || clean.includes('rak') || clean.includes('shelf')) return 'lokasi';
   if (clean.includes('unit') || clean === 'uom') return 'unit';
+  if (clean.includes('status') || clean.includes('keadaan')) return 'status';
 
   return null;
 };
@@ -257,19 +235,15 @@ const resolveHeaderField = (header: string): TargetField | null => {
 const downloadTemplate = () => {
   const ws = XLSX.utils.aoa_to_sheet([TEMPLATE_HEADERS, ...TEMPLATE_SAMPLE_ROWS]);
 
-  // Column widths: Kolom A hingga Kolom K
+  // Column widths: 7 Lajur Rasmi (BIL hingga STATUS)
   ws['!cols'] = [
-    { wch: 30 }, // A: NAMA BARANG
-    { wch: 14 }, // B: JENIS
-    { wch: 20 }, // C: KATEGORI
-    { wch: 10 }, // D: KOD
-    { wch: 16 }, // E: BRAND
-    { wch: 14 }, // F: SKU
-    { wch: 16 }, // G: SEKSYEN
-    { wch: 14 }, // H: LOKASI
-    { wch: 16 }, // I: KUANTITI BAKI
-    { wch: 14 }, // J: HAD STOK MIN
-    { wch: 12 }, // K: UNIT
+    { wch: 6 },  // A: BIL
+    { wch: 32 }, // B: NAMA ALATAN
+    { wch: 14 }, // C: KATEGORI
+    { wch: 18 }, // D: KEDUDUKAN
+    { wch: 14 }, // E: BAKI STOK
+    { wch: 10 }, // F: UNIT
+    { wch: 18 }, // G: STATUS
   ];
 
   const wb = XLSX.utils.book_new();
@@ -348,7 +322,7 @@ const KategoriBadge: React.FC<{ value: string }> = ({ value }) => {
 // ─── Main Component ───────────────────────────────────────────────────────────
 
 export const ExcelImportModal: React.FC<ExcelImportModalProps> = ({ onClose }) => {
-  const { addItem } = useInventory();
+  const { addItem, user } = useInventory();
 
   // ── State ──────────────────────────────────────────────────────────────────
   const [rows, setRows] = useState<ImportRow[]>([]);
@@ -502,37 +476,44 @@ export const ExcelImportModal: React.FC<ExcelImportModalProps> = ({ onClose }) =
           return;
         }
 
+        const workshopCategories = user?.workshop ? getWorkshopCategories(user.workshop) : [];
+
         const mapped: ImportRow[] = parsedRowsData.map(({ fields, rawBaki, rawJumlah, rawUnit, rawHadMin }) => {
           const namaBarang = fields.namaBarang || '';
-          const jenis = normalizeJenis(fields.jenis || '');
-          let kategori = fields.kategori || '';
-          let kod = (fields.kod || '').toUpperCase();
-          const brand = fields.brand || 'N/A';
-          let sku = (fields.sku || '').toUpperCase();
-          const seksyen = fields.seksyen || 'N/A';
+          const jenis = fields.jenis ? normalizeJenis(fields.jenis) : 'Peralatan';
+          let kategori = (fields.kategori || '').trim();
+          let kod = (fields.kod || '').trim().toUpperCase();
           const lokasi = fields.lokasi || 'RAK-A1';
+          const importedStatus = (fields.status || '').trim() || undefined;
 
-          // If kod is provided but kategori is empty, try to match code in KATEGORI_LIST
+          // Match code/label against active workshop categories + KATEGORI_LIST
+          const allKnownCategories: [string, string][] = [
+            ...workshopCategories.map(c => [c.code, c.label] as [string, string]),
+            ...KATEGORI_LIST,
+          ];
+
           if (kod && !kategori) {
-            const found = KATEGORI_LIST.find(([code]) => code.toUpperCase() === kod);
-            if (found) kategori = found[1];
+            const found = allKnownCategories.find(([code]) => code.toUpperCase() === kod);
+            kategori = found ? found[1] : kod;
           }
-          // If kategori is provided but kod is empty, try to match label or code in KATEGORI_LIST
           if (kategori && !kod) {
-            const foundByCode = KATEGORI_LIST.find(([code]) => code.toUpperCase() === kategori.toUpperCase());
+            const foundByCode = allKnownCategories.find(([code]) => code.toUpperCase() === kategori.toUpperCase());
             if (foundByCode) {
-              kod = foundByCode[0];
+              kod = foundByCode[0].toUpperCase();
+              kategori = foundByCode[1];
             } else {
-              const foundByLabel = KATEGORI_LIST.find(([, label]) => label.toLowerCase() === kategori.toLowerCase());
-              if (foundByLabel) kod = foundByLabel[0];
+              const foundByLabel = allKnownCategories.find(([, label]) => label.toLowerCase() === kategori.toLowerCase());
+              if (foundByLabel) {
+                kod = foundByLabel[0].toUpperCase();
+              } else {
+                // Treat custom KATEGORI values like INF, PAN, AT, AK directly as the category code
+                kod = kategori.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 10) || 'AT';
+              }
             }
           }
 
-          // Auto-derive SKU if empty
-          if (!sku) {
-            const prefix = (kod || kategori || 'BRG').replace(/[^A-Z0-9]/g, '').slice(0, 4) || 'BRG';
-            sku = `${prefix}-${generateTempId().slice(-3).toUpperCase()}`;
-          }
+          const finalKod = kod || 'AT';
+          const finalKategori = kategori || finalKod;
 
           // 1. Clean & Parse BAKI (kuantitiBaki) using regex numeric parser
           const parsedBaki = cleanNumericValue(rawBaki);
@@ -542,7 +523,7 @@ export const ExcelImportModal: React.FC<ExcelImportModalProps> = ({ onClose }) =
           const parsedJumlah = cleanNumericValue(rawJumlah);
           const jumlahStok = parsedJumlah !== null ? parsedJumlah : (parsedBaki !== null ? parsedBaki : '');
 
-          // 3. Unit Determination
+          // 3. Unit Determination (lalai 'unit' jika kosong)
           let unit = 'unit';
           if (rawUnit && String(rawUnit).trim()) {
             unit = String(rawUnit).trim();
@@ -560,24 +541,22 @@ export const ExcelImportModal: React.FC<ExcelImportModalProps> = ({ onClose }) =
             isSelected: false,
             namaBarang,
             jenis,
-            kategori: kategori || kod || 'Alat Tangan',
-            kod: kod || 'AT',
-            brand,
-            sku,
-            seksyen,
+            kategori: finalKategori,
+            kod: finalKod,
             lokasi,
             kuantitiBaki,
             jumlahStok,
             unit,
             hadStokMin,
+            importedStatus,
             hasError: false,
             errorMsg: '',
           };
 
           // Validate required fields
           const errors: string[] = [];
-          if (!rowItem.namaBarang) errors.push('Nama Barang kosong');
-          if (rowItem.kuantitiBaki === '') errors.push('Kuantiti Baki diperlukan');
+          if (!rowItem.namaBarang) errors.push('Nama Alatan kosong');
+          if (rowItem.kuantitiBaki === '') errors.push('Baki Stok diperlukan');
           rowItem.hasError = errors.length > 0;
           rowItem.errorMsg = errors.join(', ');
           rowItem.isSelected = !rowItem.hasError;
@@ -586,7 +565,7 @@ export const ExcelImportModal: React.FC<ExcelImportModalProps> = ({ onClose }) =
         }).filter(r => r.namaBarang && r.namaBarang.length > 0);
 
         if (mapped.length === 0) {
-          setParseError('Tiada baris data yang sah dijumpai. Pastikan fail mengandungi tajuk kolom seperti NAMA BARANG dan KUANTITI BAKI.');
+          setParseError('Tiada baris data yang sah dijumpai. Pastikan fail mengandungi tajuk kolom seperti NAMA ALATAN dan BAKI STOK.');
           return;
         }
 
@@ -596,7 +575,7 @@ export const ExcelImportModal: React.FC<ExcelImportModalProps> = ({ onClose }) =
       }
     };
     reader.readAsArrayBuffer(file);
-  }, []);
+  }, [user?.workshop]);
 
   const handleFile = (file: File | null) => {
     if (!file) return;
@@ -623,12 +602,12 @@ export const ExcelImportModal: React.FC<ExcelImportModalProps> = ({ onClose }) =
       if (previewSearch) {
         const term = previewSearch.toLowerCase();
         const matchesName = r.namaBarang.toLowerCase().includes(term);
-        const matchesSku = r.sku.toLowerCase().includes(term);
         const matchesKod = r.kod.toLowerCase().includes(term);
-        if (!matchesName && !matchesSku && !matchesKod) return false;
+        const matchesLokasi = r.lokasi.toLowerCase().includes(term);
+        if (!matchesName && !matchesKod && !matchesLokasi) return false;
       }
       if (previewJenis !== 'Semua' && r.jenis !== previewJenis) return false;
-      if (previewKategori !== 'Semua' && r.kategori !== previewKategori && r.kod !== previewKategori) return false;
+      if (previewKategori !== 'Semua' && r.kod !== previewKategori && r.kategori !== previewKategori) return false;
       if (previewStatus === 'Dipilih' && !r.isSelected) return false;
       if (previewStatus === 'Tidak Dipilih' && r.isSelected) return false;
       if (previewStatus === 'Ada Ralat' && !r.hasError) return false;
@@ -675,31 +654,42 @@ export const ExcelImportModal: React.FC<ExcelImportModalProps> = ({ onClose }) =
     setIsSaving(true);
     await new Promise(r => setTimeout(r, 400));
 
-    for (const row of totalSelected) {
+    totalSelected.forEach((row, index) => {
       const bakiNum = Number(row.kuantitiBaki);
       const jumlahNum = row.jumlahStok !== '' ? Number(row.jumlahStok) : bakiNum;
+      const kodKategori = (row.kod || 'AT').trim().toUpperCase().replace(/[^A-Z0-9]/g, '') || 'AT';
+      const generatedSku = `${kodKategori}-${Date.now().toString(36).toUpperCase().slice(-4)}-${index}`;
+
       addItem({
         name: row.namaBarang.trim(),
-        brand: row.brand || 'N/A',
-        sku: row.sku.trim().toUpperCase() || `SKU-${generateTempId().toUpperCase()}`,
+        brand: 'N/A',
+        sku: generatedSku,
         quantity: bakiNum,
         totalQuantity: Math.max(jumlahNum, bakiNum),
         location: row.lokasi || 'RAK-A1',
         kategori: row.jenis === 'Barang Luak' ? 'habis_pakai' : 'peralatan',
-        unit: row.unit,
+        unit: (row.unit || 'unit').trim() || 'unit',
         stokMinima: Number(row.hadStokMin),
       });
-    }
+    });
 
     setIsSaving(false);
     setSavedCount(totalSelected.length);
   };
 
   // ── Unique filter options from data ────────────────────────────────────────
-  const uniqueKategori = useMemo(() => {
-    const set = new Set(rows.map(r => r.kategori).filter(Boolean));
-    return Array.from(set).sort();
-  }, [rows]);
+  const uniqueKategoriCodes = useMemo(() => {
+    const workshopCats = user?.workshop ? getWorkshopCategories(user.workshop) : [];
+    const labelMap = new Map<string, string>([
+      ...KATEGORI_LIST,
+      ...workshopCats.map(c => [c.code.toUpperCase(), c.label] as [string, string]),
+    ]);
+    const codes = Array.from(new Set(rows.map(r => r.kod).filter(Boolean))).sort();
+    return codes.map(code => ({
+      code,
+      label: labelMap.get(code.toUpperCase()) || code,
+    }));
+  }, [rows, user?.workshop]);
 
   // ── Render ─────────────────────────────────────────────────────────────────
 
@@ -760,7 +750,7 @@ export const ExcelImportModal: React.FC<ExcelImportModalProps> = ({ onClose }) =
                 <h3 className="import-dropzone-title">Seret &amp; Lepas Fail Excel di Sini</h3>
                 <p className="import-dropzone-sub">atau klik untuk pilih fail (.xlsx / .xls)</p>
                 <div className="import-dropzone-hint">
-                  <strong>Header Rasmi Template:</strong> NAMA BARANG · JENIS · KATEGORI · KOD · BRAND · SKU · SEKSYEN · LOKASI · KUANTITI BAKI · HAD STOK MIN · UNIT
+                  <strong>Header Rasmi Template:</strong> BIL · NAMA ALATAN · KATEGORI · KEDUDUKAN · BAKI STOK · UNIT · STATUS
                 </div>
               </div>
             )}
@@ -809,7 +799,7 @@ export const ExcelImportModal: React.FC<ExcelImportModalProps> = ({ onClose }) =
                     <span style={{ position: 'absolute', left: '0.5rem', top: '50%', transform: 'translateY(-50%)', fontSize: '0.75rem', opacity: 0.5 }}>🔍</span>
                     <input
                       type="text"
-                      placeholder="Cari nama / SKU..."
+                      placeholder="Cari nama / kategori / kedudukan..."
                       value={previewSearch}
                       onChange={(e) => setPreviewSearch(e.target.value)}
                       style={{
@@ -846,15 +836,12 @@ export const ExcelImportModal: React.FC<ExcelImportModalProps> = ({ onClose }) =
                     className="filter-dropdown-select"
                     value={previewKategori}
                     onChange={(e) => setPreviewKategori(e.target.value)}
-                    style={{ flex: '0 0 auto', minWidth: 200 }}
+                    style={{ flex: '0 0 auto', minWidth: 180 }}
                   >
                     <option value="Semua" style={{ background: '#0f172a', color: '#f1f5f9' }}>Semua Kategori</option>
-                    {(uniqueKategori.length > 0
-                      ? KATEGORI_LIST.filter(([code]) => uniqueKategori.includes(code))
-                      : KATEGORI_LIST
-                    ).map(([code, label]) => (
+                    {uniqueKategoriCodes.map(({ code, label }) => (
                       <option key={code} value={code} style={{ background: '#0f172a', color: '#f1f5f9' }}>
-                        {code} — {label}
+                        {label !== code ? `${code} — ${label}` : code}
                       </option>
                     ))}
                   </select>
@@ -893,29 +880,43 @@ export const ExcelImportModal: React.FC<ExcelImportModalProps> = ({ onClose }) =
                             title="Pilih / Nyahpilih Semua (dalam paparan)"
                           />
                         </th>
-                        <th style={{ minWidth: 160 }}>Nama Barang</th>
-                        <th style={{ minWidth: 80 }}>Jenis</th>
-                        <th style={{ minWidth: 80 }}>Kategori</th>
-                        <th style={{ minWidth: 60 }}>Kod</th>
-                        <th style={{ minWidth: 60 }}>Brand</th>
-                        <th style={{ minWidth: 80 }}>SKU</th>
-                        <th style={{ minWidth: 70 }}>Seksyen</th>
-                        <th style={{ minWidth: 80 }}>Lokasi</th>
-                        <th className="import-th-required" style={{ minWidth: 90 }}>Kuantiti Baki <span className="required-star">*</span></th>
-                        <th className="import-th-required" style={{ minWidth: 90 }}>Had Stok Min <span className="required-star">*</span></th>
-                        <th className="import-th-required" style={{ minWidth: 80 }}>Unit <span className="required-star">*</span></th>
+                        <th style={{ minWidth: 180 }}>Nama Alatan</th>
+                        <th style={{ minWidth: 110 }}>Jenis</th>
+                        <th style={{ minWidth: 90 }}>Kategori</th>
+                        <th style={{ minWidth: 110 }}>Kedudukan</th>
+                        <th className="import-th-required" style={{ minWidth: 95 }}>Baki Stok <span className="required-star">*</span></th>
+                        <th className="import-th-required" style={{ minWidth: 95 }}>Had Stok Min <span className="required-star">*</span></th>
+                        <th className="import-th-required" style={{ minWidth: 85 }}>Unit <span className="required-star">*</span></th>
+                        <th style={{ minWidth: 115 }}>Status</th>
                       </tr>
                     </thead>
                     <tbody>
                       {filteredRows.length === 0 ? (
                         <tr>
-                          <td colSpan={12} style={{ textAlign: 'center', padding: '2rem', color: '#64748b', fontSize: '0.85rem' }}>
+                          <td colSpan={9} style={{ textAlign: 'center', padding: '2rem', color: '#64748b', fontSize: '0.85rem' }}>
                             Tiada baris yang sepadan dengan penapis semasa.
                           </td>
                         </tr>
                       ) : (
                         filteredRows.map((row) => {
                           const rowErr = getRowError(row);
+                          const qtyNum = row.kuantitiBaki === '' ? null : Number(row.kuantitiBaki);
+                          const minNum = row.hadStokMin === '' ? 5 : Number(row.hadStokMin);
+                          const computedStatus =
+                            qtyNum === null
+                              ? (row.importedStatus || '—')
+                              : qtyNum === 0
+                                ? 'Kehabisan Stok'
+                                : qtyNum <= minNum
+                                  ? 'Stok Rendah'
+                                  : 'Tersedia';
+                          const statusClass =
+                            computedStatus === 'Kehabisan Stok'
+                              ? 'out'
+                              : computedStatus === 'Stok Rendah'
+                                ? 'low'
+                                : 'available';
+
                           return (
                             <tr
                               key={row._id}
@@ -931,7 +932,7 @@ export const ExcelImportModal: React.FC<ExcelImportModalProps> = ({ onClose }) =
                                 />
                               </td>
 
-                              {/* Static: Nama Barang */}
+                              {/* Static: Nama Alatan */}
                               <td className="import-td-name">
                                 <span className="import-item-name" title={row.namaBarang}>{row.namaBarang}</span>
                                 {row.hasError && !row.isSelected && (
@@ -939,58 +940,29 @@ export const ExcelImportModal: React.FC<ExcelImportModalProps> = ({ onClose }) =
                                 )}
                               </td>
 
-                              {/* Jenis */}
-                              <td className="import-td-sm">
-                                <span style={{
-                                  background: row.jenis === 'Barang Luak' ? 'rgba(251,146,60,0.15)' : 'rgba(167,139,250,0.15)',
-                                  color: row.jenis === 'Barang Luak' ? '#fb923c' : '#a78bfa',
-                                  border: `1px solid ${row.jenis === 'Barang Luak' ? '#fb923c40' : '#a78bfa40'}`,
-                                  borderRadius: 4,
-                                  padding: '1px 6px',
-                                  fontSize: '0.68rem',
-                                  fontWeight: 700,
-                                  whiteSpace: 'nowrap',
-                                }}>
-                                  {row.jenis}
-                                </span>
+                              {/* Jenis (editable) */}
+                              <td className="import-td-input">
+                                <select
+                                  className="import-inline-select"
+                                  style={{ width: 108 }}
+                                  value={row.jenis}
+                                  disabled={!row.isSelected}
+                                  onChange={(e) => updateRow(row._id, 'jenis', e.target.value as 'Peralatan' | 'Barang Luak')}
+                                >
+                                  <option value="Peralatan">Peralatan</option>
+                                  <option value="Barang Luak">Barang Luak</option>
+                                </select>
                               </td>
 
                               {/* Kategori */}
                               <td className="import-td-sm">
-                                <KategoriBadge value={row.kategori} />
+                                <KategoriBadge value={row.kod} />
                               </td>
 
-                              {/* Kod */}
-                              <td className="import-td-sm">
-                                <span style={{
-                                  background: 'rgba(99, 102, 241, 0.12)',
-                                  color: '#a5b4fc',
-                                  border: '1px solid rgba(99, 102, 241, 0.25)',
-                                  borderRadius: 4,
-                                  padding: '1px 6px',
-                                  fontSize: '0.68rem',
-                                  fontWeight: 700,
-                                  whiteSpace: 'nowrap',
-                                }}>
-                                  {row.kod || '—'}
-                                </span>
-                              </td>
-
-                              {/* Brand */}
-                              <td className="import-td-sm" style={{ color: '#94a3b8', fontSize: '0.75rem' }}>{row.brand}</td>
-
-                              {/* SKU */}
-                              <td className="import-td-sm">
-                                <code className="import-sku-badge">{row.sku || '—'}</code>
-                              </td>
-
-                              {/* Seksyen */}
-                              <td className="import-td-sm" style={{ color: '#94a3b8', fontSize: '0.75rem' }}>{row.seksyen}</td>
-
-                              {/* Lokasi */}
+                              {/* Kedudukan */}
                               <td className="import-td-sm" style={{ color: '#94a3b8', fontSize: '0.75rem' }}>{row.lokasi}</td>
 
-                              {/* Kuantiti Baki (editable) */}
+                              {/* Baki Stok (editable) */}
                               <td className="import-td-input">
                                 <InlineNumber
                                   id={`qty-${row._id}`}
@@ -1009,7 +981,7 @@ export const ExcelImportModal: React.FC<ExcelImportModalProps> = ({ onClose }) =
                                   value={row.hadStokMin}
                                   onChange={(v) => updateRow(row._id, 'hadStokMin', v)}
                                   min={0}
-                                  placeholder="0"
+                                  placeholder="5"
                                   disabled={!row.isSelected}
                                 />
                               </td>
@@ -1026,6 +998,20 @@ export const ExcelImportModal: React.FC<ExcelImportModalProps> = ({ onClose }) =
                                     <option key={u} value={u}>{u}</option>
                                   ))}
                                 </select>
+                              </td>
+
+                              {/* Status (dikira automatik daripada baki stok & had minima) */}
+                              <td className="import-td-sm">
+                                {qtyNum === null ? (
+                                  <span style={{ color: '#64748b', fontSize: '0.75rem' }}>{computedStatus}</span>
+                                ) : (
+                                  <span
+                                    className={`badge-status ${statusClass}`}
+                                    title={row.importedStatus ? `Status dalam fail: ${row.importedStatus}` : undefined}
+                                  >
+                                    {computedStatus}
+                                  </span>
+                                )}
                               </td>
                             </tr>
                           );
