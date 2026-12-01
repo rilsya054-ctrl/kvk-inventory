@@ -59,39 +59,6 @@ const parseMsMyDate = (dateStr: string): Date => {
   return new Date(year, month - 1, day, hour, minute);
 };
 
-const GLOBAL_SEKSYEN_MAP: Record<string, string[]> = {
-  // TPPU
-  AT:  ['WRENCH', 'HAMMER', 'MARKING', 'PLIERS', 'TOOL SET', 'CUTTING', 'SCREWDRIVER', 'FILE'],
-  ATE: ['DRILL', 'GRINDER', 'SANDER', 'CUTTING', 'FASTENING'],
-  AU:  ['Scale', 'Marking', 'Gauge', 'Caliper'],
-  AKT: ['ACCESSORIES', 'TESTER'],
-  AK:  ['ACCESSORIES'],
-  KGM: ['ACCESSORIES', 'GAS_REGULATOR', 'OIL_PUMP'],
-  AKE: ['WIRING', 'CONNECTOR', 'ACCESSORIES'],
-  ME:  ['MOTOR', 'PUMP', 'FAN', 'COMPRESSOR'],
-  MKE: ['DRIVE', 'CONTROLLER', 'ACCESSORIES'],
-  AUE: ['METER', 'TESTER', 'OSCILLOSCOPE', 'ANALYSER'],
-  UE:  ['PANEL', 'SWITCHGEAR', 'ACCESSORIES'],
-  KE:  ['CABLE', 'CONDUIT', 'FITTING', 'ACCESSORIES'],
-  ICT: ['NETWORK', 'SERVER', 'PERIPHERAL', 'CABLE'],
-  
-  // Perakaunan
-  ATULIS: ['PEN', 'PENCIL', 'PAPER', 'CALCULATOR', 'STAPLER', 'CLIP', 'FOLDER'],
-  DOK: ['INVOICE', 'RECEIPT', 'LEDGER', 'REPORT', 'TAX'],
-  PRB: ['CHAIR', 'TABLE', 'CABINET', 'SHELF'],
-  BUKU: ['TEXTBOOK', 'JOURNAL', 'REFERENCE', 'MANUAL'],
-  
-  // Automotif
-  MESIN: ['DIAGNOSTIC', 'ALIGNMENT', 'BALANCER', 'LIFT'],
-  ALAT: ['WRENCH', 'SOCKET', 'JACK', 'PULLER', 'COMPRESSOR'],
-  SP: ['SPARK_PLUG', 'FILTER', 'BELT', 'BRAKE_PAD', 'BULB'],
-  PEL: ['ENGINE_OIL', 'GEAR_OIL', 'COOLANT', 'GREASE', 'BRAKE_FLUID'],
-  
-  // Pengurusan Perniagaan
-  MODUL: ['SLIDES', 'HANDOUT', 'GUIDE', 'BOOKLET'],
-  STOK: ['SAMPLE', 'PROTOTYPE', 'INVENTORY_KIT']
-};
-
 const getCategoryBadgeStyles = (code: string) => {
   const hash = code.split('').reduce((acc, char) => acc + char.charCodeAt(0), 0);
   const colors = [
@@ -216,11 +183,9 @@ export const DashboardPage: React.FC = () => {
   const [editMemberPin, setEditMemberPin] = useState('');
   const [memberSearchTerm, setMemberSearchTerm] = useState('');
 
-  // 7 Dropdown Filter States
+  // 5 Dropdown Filter States
   const [filterJenis, setFilterJenis] = useState('Semua Jenis');
   const [filterKategori, setFilterKategori] = useState('Semua Kategori');
-  const [filterKod, setFilterKod] = useState('Semua Kod');
-  const [filterSeksyen, setFilterSeksyen] = useState('Semua Seksyen');
   const [filterKedudukan, setFilterKedudukan] = useState('Semua Kedudukan');
   const [filterStatus, setFilterStatus] = useState('Semua Status');
   const [filterAbjad, setFilterAbjad] = useState('Semua Abjad');
@@ -232,8 +197,6 @@ export const DashboardPage: React.FC = () => {
   const handleResetFilters = () => {
     setFilterJenis('Semua Jenis');
     setFilterKategori('Semua Kategori');
-    setFilterKod('Semua Kod');
-    setFilterSeksyen('Semua Seksyen');
     setFilterKedudukan('Semua Kedudukan');
     setFilterStatus('Semua Status');
     setFilterAbjad('Semua Abjad');
@@ -259,13 +222,10 @@ export const DashboardPage: React.FC = () => {
   
   // Add/Edit Form Fields
   const [itemName, setItemName] = useState('');
-  const [itemBrand, setItemBrand] = useState('');
-  const [itemSku, setItemSku] = useState('');
   const [itemQty, setItemQty] = useState<number | ''>(1);
   const [itemLocation, setItemLocation] = useState('');
   const [itemKategori, setItemKategori] = useState<'peralatan' | 'habis_pakai'>('peralatan');
   const [itemKodKategori, setItemKodKategori] = useState('AT');
-  const [itemSeksyen, setItemSeksyen] = useState('');
   const [itemUnit, setItemUnit] = useState('unit');
   const [itemStokMinima, setItemStokMinima] = useState<number | ''>(5);
   const [isNewRack, setIsNewRack] = useState(false);
@@ -374,16 +334,12 @@ export const DashboardPage: React.FC = () => {
   );
 
   // Dynamic unique lists for filters
-  const uniqueSkus = Array.from(new Set(filteredItems.map(item => item.sku).filter(Boolean))).sort();
-  const uniqueSeksyens = Array.from(new Set(filteredItems.map(item => item.brand).filter(Boolean))).sort();
   const uniqueLocations = Array.from(new Set(filteredItems.map(item => item.location).filter(Boolean))).sort();
 
   const searchedItems = filteredItems.filter((item) => {
     // 1. Text Search
     const matchesSearch = searchTerm.trim() === '' ||
-      item.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      (item.brand || '').toLowerCase().includes(searchTerm.toLowerCase()) ||
-      item.sku.toLowerCase().includes(searchTerm.toLowerCase());
+      item.name.toLowerCase().includes(searchTerm.toLowerCase());
 
     if (!matchesSearch) return false;
 
@@ -399,22 +355,12 @@ export const DashboardPage: React.FC = () => {
       if (skuPrefix !== filterKategori) return false;
     }
 
-    // 4. Kod / SKU
-    if (filterKod !== 'Semua Kod') {
-      if (item.sku !== filterKod) return false;
-    }
-
-    // 5. Seksyen
-    if (filterSeksyen !== 'Semua Seksyen') {
-      if (item.brand !== filterSeksyen) return false;
-    }
-
-    // 6. Kedudukan
+    // 4. Kedudukan
     if (filterKedudukan !== 'Semua Kedudukan') {
       if (item.location !== filterKedudukan) return false;
     }
 
-    // 7. Status
+    // 5. Status
     if (filterStatus !== 'Semua Status') {
       let currentStatus = 'Tersedia';
       if (item.quantity === 0) {
@@ -425,7 +371,7 @@ export const DashboardPage: React.FC = () => {
       if (currentStatus !== filterStatus) return false;
     }
 
-    // 8. Carian Huruf / Abjad
+    // 6. Carian Huruf / Abjad
     if (filterAbjad !== 'Semua Abjad') {
       const firstChar = item.name.trim().charAt(0).toUpperCase();
       if (firstChar !== filterAbjad) return false;
@@ -461,8 +407,6 @@ export const DashboardPage: React.FC = () => {
   // Handlers
   const handleOpenAddModal = () => {
     setItemName('');
-    setItemBrand('');
-    setItemSku('');
     setItemQty(1);
     setItemLocation('');
     setItemKategori('peralatan');
@@ -471,8 +415,6 @@ export const DashboardPage: React.FC = () => {
     const cats = getWorkshopCategories(user.workshop);
     const firstCode = cats.length > 0 ? cats[0].code : 'AT';
     setItemKodKategori(firstCode);
-    const secs = GLOBAL_SEKSYEN_MAP[firstCode] || ['ACCESSORIES', 'GENERAL'];
-    setItemSeksyen(secs[0]);
 
     setItemUnit('unit');
     setItemStokMinima(5);
@@ -505,14 +447,12 @@ export const DashboardPage: React.FC = () => {
       alert('Sila tentukan kedudukan rak.');
       return;
     }
-    // Auto-build SKU from kategori prefix if not provided
-    const finalSku = itemSku.trim()
-      ? itemSku.trim().toUpperCase()
-      : `${itemKodKategori}-${Date.now().toString(36).toUpperCase().slice(-4)}`;
+    // Auto-build SKU from kategori prefix in background
+    const finalSku = `${itemKodKategori}-${Date.now().toString(36).toUpperCase().slice(-4)}`;
 
     addItem({
       name: itemName.trim(),
-      brand: itemSeksyen || 'N/A', // SEKSYEN stored in brand field
+      brand: 'N/A',
       sku: finalSku,
       quantity: Number(itemQty),
       location: finalLocation,
@@ -526,8 +466,6 @@ export const DashboardPage: React.FC = () => {
   const handleOpenEditModal = (item: InventoryItem) => {
     setSelectedItem(item);
     setItemName(item.name);
-    setItemBrand(item.brand);
-    setItemSku(item.sku);
     setItemQty(item.quantity);
     setItemLocation(item.location);
     setItemKategori(item.kategori);
@@ -540,9 +478,6 @@ export const DashboardPage: React.FC = () => {
     const skuPrefix = (item.sku || '').split('-')[0].toUpperCase();
     const derivedKodKat = ALL_KAT_CODES.includes(skuPrefix) ? skuPrefix : (ALL_KAT_CODES[0] || 'AT');
     setItemKodKategori(derivedKodKat);
-
-    // brand field is re-used to store Seksyen value
-    setItemSeksyen(item.brand || 'ACCESSORIES');
 
     const racks = Array.from(new Set(filteredItems.map(i => i.location).filter(Boolean)));
     if (racks.includes(item.location)) {
@@ -557,7 +492,7 @@ export const DashboardPage: React.FC = () => {
   const handleEditSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!selectedItem) return;
-    if (!itemName.trim() || !itemSku.trim()) return;
+    if (!itemName.trim()) return;
     if (itemQty === '' || itemQty < 0) {
       alert('Sila isi kuantiti baki yang sah.');
       return;
@@ -569,13 +504,16 @@ export const DashboardPage: React.FC = () => {
       return;
     }
 
+    const existingSuffix = selectedItem.sku.split('-').slice(1).join('-');
+    const updatedSku = `${itemKodKategori}-${existingSuffix || Date.now().toString(36).toUpperCase().slice(-4)}`;
+
     const newQty = Number(itemQty);
     const oldQty = selectedItem.quantity;
     updateItem({
       ...selectedItem,
       name: itemName.trim(),
-      brand: (itemBrand ?? '').trim() || 'N/A',
-      sku: itemSku.trim().toUpperCase(),
+      brand: selectedItem.brand || 'N/A',
+      sku: updatedSku,
       quantity: newQty,
       totalQuantity: selectedItem.kategori === 'habis_pakai'
         ? newQty
@@ -611,14 +549,10 @@ export const DashboardPage: React.FC = () => {
       return {
         'BIL': index + 1,
         'NAMA ALATAN': item.name,
-        'CATATAN / SUB': item.brand || 'N/A',
-        'JENIS': item.kategori === 'peralatan' ? 'Peralatan' : 'Barang Luak',
         'KATEGORI': kategoriCode,
-        'KOD ALATAN': item.sku,
-        'SEKSYEN': item.brand || 'N/A',
-        'KEDUDUKAN': item.location,
-        'BAKI STOK': `${item.quantity} ${item.unit}`,
-        'JUMLAH STOK': `${item.totalQuantity} ${item.unit}`,
+        'KEDUDUKAN': item.location || '—',
+        'BAKI STOK': item.quantity,
+        'UNIT': item.unit,
         'STATUS': statusStr
       };
     });
@@ -704,7 +638,8 @@ export const DashboardPage: React.FC = () => {
 
     // ── 2. Data Jadual ──
     const tableData = searchedItems.map((item, index) => {
-      const jenisStr = item.kategori === 'peralatan' ? 'Peralatan' : 'Barang Luak';
+      const skuPrefix = item.sku.split('-')[0].toUpperCase();
+      const kategoriCode = skuPrefix || (item.kategori === 'peralatan' ? 'AT' : 'AK');
 
       let statusStr = 'Tersedia';
       if (item.quantity === 0) {
@@ -716,11 +651,10 @@ export const DashboardPage: React.FC = () => {
       return [
         index + 1,
         item.name,
-        jenisStr,
-        item.sku,
-        item.brand || '—',
+        kategoriCode,
         item.location || '—',
-        `${item.quantity} ${item.unit}`,
+        item.quantity,
+        item.unit,
         statusStr,
       ];
     });
@@ -728,7 +662,7 @@ export const DashboardPage: React.FC = () => {
     // ── 3. Penjanaan Jadual (Landscape Table) ──
     autoTable(doc, {
       startY: 32,
-      head: [['Bil', 'Nama Alatan', 'Kategori', 'Kod', 'Seksyen', 'Kedudukan', 'Baki Stok', 'Status']],
+      head: [['Bil', 'Nama Alatan', 'Kategori', 'Kedudukan', 'Baki Stok', 'Unit', 'Status']],
       body: tableData,
       margin: { left: 14, right: 14, bottom: 15 },
       theme: 'grid',
@@ -750,17 +684,16 @@ export const DashboardPage: React.FC = () => {
         fillColor: [248, 250, 252],
       },
       columnStyles: {
-        0: { cellWidth: 12, halign: 'center' }, // Bil
-        1: { cellWidth: 72, halign: 'left' },   // Nama Alatan
+        0: { cellWidth: 14, halign: 'center' }, // Bil
+        1: { cellWidth: 95, halign: 'left' },   // Nama Alatan
         2: { cellWidth: 32, halign: 'center' }, // Kategori
-        3: { cellWidth: 32, halign: 'center' }, // Kod
-        4: { cellWidth: 32, halign: 'center' }, // Seksyen
-        5: { cellWidth: 28, halign: 'center' }, // Kedudukan
-        6: { cellWidth: 28, halign: 'center' }, // Baki Stok
-        7: { cellWidth: 33, halign: 'center' }, // Status
+        3: { cellWidth: 42, halign: 'center' }, // Kedudukan
+        4: { cellWidth: 28, halign: 'center' }, // Baki Stok
+        5: { cellWidth: 24, halign: 'center' }, // Unit
+        6: { cellWidth: 34, halign: 'center' }, // Status
       },
       didParseCell: (data) => {
-        if (data.section === 'body' && data.column.index === 7) {
+        if (data.section === 'body' && data.column.index === 6) {
           const status = String(data.cell.raw);
           if (status === 'Kehabisan Stok') {
             data.cell.styles.textColor = [220, 38, 38]; // Red
@@ -1672,7 +1605,7 @@ export const DashboardPage: React.FC = () => {
                     />
                   </div>
 
-                  {/* 7 Dropdowns Penapis */}
+                  {/* 5 Dropdowns Penapis */}
                   <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', flexWrap: 'wrap' }}>
                     
                     {/* 1. Jenis */}
@@ -1702,32 +1635,7 @@ export const DashboardPage: React.FC = () => {
                       ))}
                     </select>
 
-                    {/* 3. Kod / SKU */}
-                    <select
-                      className="filter-dropdown-select text-white rounded-lg focus:ring-1 focus:ring-blue-500 text-xs py-1.5 px-2 outline-none cursor-pointer max-w-[120px]"
-                      value={filterKod}
-                      onChange={(e) => setFilterKod(e.target.value)}
-                    >
-                      <option value="Semua Kod">Semua Kod</option>
-                      {uniqueSkus.map(sku => (
-                        <option key={sku} value={sku}>{sku}</option>
-                      ))}
-                    </select>
-
-                    {/* 4. Seksyen */}
-                    <select
-                      className="filter-dropdown-select text-white rounded-lg focus:ring-1 focus:ring-blue-500 text-xs py-1.5 px-2 outline-none cursor-pointer"
-                      style={{ minWidth: '110px' }}
-                      value={filterSeksyen}
-                      onChange={(e) => setFilterSeksyen(e.target.value)}
-                    >
-                      <option value="Semua Seksyen">Semua Seksyen</option>
-                      {uniqueSeksyens.map(sec => (
-                        <option key={sec} value={sec}>{sec}</option>
-                      ))}
-                    </select>
-
-                    {/* 5. Kedudukan */}
+                    {/* 3. Kedudukan */}
                     <select
                       className="filter-dropdown-select text-white rounded-lg focus:ring-1 focus:ring-blue-500 text-xs py-1.5 px-2 outline-none cursor-pointer"
                       style={{ minWidth: '110px' }}
@@ -1740,7 +1648,7 @@ export const DashboardPage: React.FC = () => {
                       ))}
                     </select>
 
-                    {/* 6. Status */}
+                    {/* 4. Status */}
                     <select
                       className="filter-dropdown-select text-white rounded-lg focus:ring-1 focus:ring-blue-500 text-xs py-1.5 px-2 outline-none cursor-pointer"
                       style={{ minWidth: '110px' }}
@@ -1753,7 +1661,7 @@ export const DashboardPage: React.FC = () => {
                       <option value="Kehabisan Stok">Kehabisan Stok</option>
                     </select>
 
-                    {/* 7. Carian Huruf / Abjad */}
+                    {/* 5. Carian Huruf / Abjad */}
                     <select
                       className="filter-dropdown-select text-white rounded-lg focus:ring-1 focus:ring-blue-500 text-xs py-1.5 px-2 outline-none cursor-pointer"
                       style={{ minWidth: '100px' }}
@@ -1966,8 +1874,6 @@ export const DashboardPage: React.FC = () => {
                       <th style={{ width: '48px', textAlign: 'center' }}>BIL</th>
                       <th>NAMA ALATAN</th>
                       <th>KATEGORI</th>
-                      <th>KOD</th>
-                      <th>SEKSYEN</th>
                       <th>KEDUDUKAN</th>
                       <th>BAKI STOK</th>
                       <th>STATUS</th>
@@ -1992,7 +1898,6 @@ export const DashboardPage: React.FC = () => {
                           {/* 2. NAMA ALATAN */}
                           <td>
                             <div style={{ fontWeight: 600, color: 'var(--text-primary)' }}>{item.name}</div>
-                            <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)', marginTop: '0.1rem' }}>{item.brand}</div>
                           </td>
 
                           {/* 3. KATEGORI badge */}
@@ -2013,28 +1918,7 @@ export const DashboardPage: React.FC = () => {
                             </span>
                           </td>
 
-                          {/* 4. KOD (SKU) */}
-                          <td>
-                            <span className="sku-text" style={{ fontSize: '0.8rem' }}>{item.sku}</span>
-                          </td>
-
-                          {/* 5. SEKSYEN (brand field) */}
-                          <td style={{ fontSize: '0.85rem', color: 'var(--text-secondary)' }}>
-                            <span style={{
-                              background: 'rgba(255,255,255,0.05)',
-                              border: '1px solid rgba(255,255,255,0.08)',
-                              borderRadius: '6px',
-                              padding: '0.2rem 0.5rem',
-                              fontSize: '0.75rem',
-                              fontWeight: 500,
-                              letterSpacing: '0.03em',
-                              textTransform: 'uppercase',
-                            }}>
-                              {item.brand}
-                            </span>
-                          </td>
-
-                          {/* 6. KEDUDUKAN */}
+                          {/* 4. KEDUDUKAN */}
                           <td>
                             <span style={{
                               display: 'inline-flex',
@@ -2051,7 +1935,7 @@ export const DashboardPage: React.FC = () => {
                             </span>
                           </td>
 
-                          {/* 7. BAKI STOK */}
+                          {/* 5. BAKI STOK */}
                           <td>
                             <span style={{ fontWeight: 700, fontSize: '1rem', color: item.quantity === 0 ? 'var(--danger)' : item.quantity <= item.stokMinima ? 'var(--warning)' : 'var(--text-primary)' }}>
                               {item.quantity}
@@ -2062,7 +1946,7 @@ export const DashboardPage: React.FC = () => {
                             <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>{item.unit}</span>
                           </td>
 
-                          {/* 8. STATUS */}
+                          {/* 6. STATUS */}
                           <td>
                             {item.quantity === 0 ? (
                               <span className="badge-status out">Habis Stok</span>
@@ -2073,7 +1957,7 @@ export const DashboardPage: React.FC = () => {
                             )}
                           </td>
 
-                          {/* 9. TINDAKAN */}
+                          {/* 7. TINDAKAN */}
                           <td style={{ textAlign: 'right' }}>
                             <div className="action-buttons" style={{ justifyContent: 'flex-end' }}>
                               {user.role === 'Pensyarah' ? (
@@ -4076,10 +3960,7 @@ export const DashboardPage: React.FC = () => {
           ...getCategoryBadgeStyles(cat.code)
         }));
 
-        const SEKSYEN_MAP = GLOBAL_SEKSYEN_MAP;
-
         const currentKat = KATEGORI_LIST.find(k => k.code === itemKodKategori) ?? KATEGORI_LIST[0] ?? { code: '', label: '', color: '#94a3b8', bg: 'rgba(255,255,255,0.05)', border: 'rgba(255,255,255,0.1)' };
-        const seksyenOptions = SEKSYEN_MAP[itemKodKategori] ?? ['ACCESSORIES', 'GENERAL'];
         const existingRacks = Array.from(new Set(filteredItems.map(i => i.location).filter(Boolean)));
         const isAuthorized = user.role === 'Ketua Bengkel' || user.role === 'PIC';
 
@@ -4187,10 +4068,7 @@ export const DashboardPage: React.FC = () => {
                         className="input-field"
                         value={itemKodKategori}
                         onChange={(e) => {
-                          const code = e.target.value;
-                          setItemKodKategori(code);
-                          const opts = SEKSYEN_MAP[code] ?? ['ACCESSORIES'];
-                          setItemSeksyen(opts[0]);
+                          setItemKodKategori(e.target.value);
                         }}
                         style={{ flex: 1, padding: '0.7rem 1rem' }}
                       >
@@ -4213,7 +4091,7 @@ export const DashboardPage: React.FC = () => {
                     </div>
                   </div>
 
-                  {/* ── 3 & 4. NAMA + KOD ─────────────────── */}
+                  {/* ── 3 & 4. NAMA + KEDUDUKAN ───────────── */}
                   <div className="form-row" style={{ marginBottom: '1rem' }}>
                     <div className="form-group">
                       <label style={{ display: 'block', marginBottom: '0.4rem', fontWeight: 600, fontSize: '0.82rem', color: 'var(--text-secondary)', textTransform: 'uppercase', letterSpacing: '0.06em' }}>
@@ -4231,41 +4109,7 @@ export const DashboardPage: React.FC = () => {
                     </div>
                     <div className="form-group">
                       <label style={{ display: 'block', marginBottom: '0.4rem', fontWeight: 600, fontSize: '0.82rem', color: 'var(--text-secondary)', textTransform: 'uppercase', letterSpacing: '0.06em' }}>
-                        4 · Kod / SKU
-                        <span style={{ fontWeight: 400, marginLeft: '0.4rem', color: 'var(--text-muted)', fontSize: '0.72rem', textTransform: 'none' }}>(Auto: {itemKodKategori}-XXXX)</span>
-                      </label>
-                      <input
-                        type="text"
-                        className="input-field"
-                        placeholder={`Contoh: ${itemKodKategori}-001`}
-                        value={itemSku}
-                        onChange={(e) => setItemSku(e.target.value)}
-                        style={{ padding: '0.7rem 1rem' }}
-                      />
-                    </div>
-                  </div>
-
-                  {/* ── 5 & 6. SEKSYEN + KEDUDUKAN ─────────── */}
-                  <div className="form-row" style={{ marginBottom: '1rem' }}>
-                    <div className="form-group">
-                      <label style={{ display: 'block', marginBottom: '0.4rem', fontWeight: 600, fontSize: '0.82rem', color: 'var(--text-secondary)', textTransform: 'uppercase', letterSpacing: '0.06em' }}>
-                        5 · Seksyen *
-                      </label>
-                      <select
-                        className="input-field"
-                        value={itemSeksyen}
-                        onChange={(e) => setItemSeksyen(e.target.value)}
-                        required
-                        style={{ padding: '0.7rem 1rem' }}
-                      >
-                        {seksyenOptions.map(s => (
-                          <option key={s} value={s}>{s}</option>
-                        ))}
-                      </select>
-                    </div>
-                    <div className="form-group">
-                      <label style={{ display: 'block', marginBottom: '0.4rem', fontWeight: 600, fontSize: '0.82rem', color: 'var(--text-secondary)', textTransform: 'uppercase', letterSpacing: '0.06em' }}>
-                        6 · Kedudukan Rak *
+                        4 · Kedudukan Rak *
                       </label>
                       <select
                         className="input-field"
@@ -4300,11 +4144,11 @@ export const DashboardPage: React.FC = () => {
                     </div>
                   </div>
 
-                  {/* ── 7, 8, 9. QTY + UNIT + MINIMA ─────── */}
+                  {/* ── 5, 6, 7. QTY + UNIT + MINIMA ─────── */}
                   <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '0.75rem', marginBottom: '0.5rem' }}>
                     <div className="form-group">
                       <label style={{ display: 'block', marginBottom: '0.4rem', fontWeight: 600, fontSize: '0.82rem', color: 'var(--text-secondary)', textTransform: 'uppercase', letterSpacing: '0.06em' }}>
-                        7 · Kuantiti Mula *
+                        5 · Kuantiti Mula *
                       </label>
                       <NumberInput
                         min="1"
@@ -4322,7 +4166,7 @@ export const DashboardPage: React.FC = () => {
                     </div>
                     <div className="form-group">
                       <label style={{ display: 'block', marginBottom: '0.4rem', fontWeight: 600, fontSize: '0.82rem', color: 'var(--text-secondary)', textTransform: 'uppercase', letterSpacing: '0.06em' }}>
-                        8 · Unit *
+                        6 · Unit *
                       </label>
                       <select
                         className="input-field"
@@ -4337,7 +4181,7 @@ export const DashboardPage: React.FC = () => {
                     </div>
                     <div className="form-group">
                       <label style={{ display: 'block', marginBottom: '0.4rem', fontWeight: 600, fontSize: '0.82rem', color: 'var(--text-secondary)', textTransform: 'uppercase', letterSpacing: '0.06em' }}>
-                        9 · Had Min *
+                        7 · Stok Minima *
                       </label>
                       <NumberInput
                         min="0"
@@ -4381,10 +4225,7 @@ export const DashboardPage: React.FC = () => {
           ...getCategoryBadgeStyles(cat.code)
         }));
 
-        const EDIT_SEKSYEN_MAP = GLOBAL_SEKSYEN_MAP;
-
         const editKat = EDIT_KATEGORI_LIST.find(k => k.code === itemKodKategori) ?? EDIT_KATEGORI_LIST[0] ?? { code: '', label: '', color: '#94a3b8', bg: 'rgba(255,255,255,0.05)', border: 'rgba(255,255,255,0.1)' };
-        const editSeksyenOptions = EDIT_SEKSYEN_MAP[itemKodKategori] ?? ['ACCESSORIES', 'GENERAL'];
         const editExistingRacks = Array.from(new Set(filteredItems.map(i => i.location).filter(Boolean)));
         const isAuthorized = user.role === 'Ketua Bengkel' || user.role === 'PIC';
 
@@ -4488,10 +4329,7 @@ export const DashboardPage: React.FC = () => {
                         className="input-field"
                         value={itemKodKategori}
                         onChange={(e) => {
-                          const code = e.target.value;
-                          setItemKodKategori(code);
-                          const opts = EDIT_SEKSYEN_MAP[code] ?? ['ACCESSORIES'];
-                          setItemSeksyen(opts[0]);
+                          setItemKodKategori(e.target.value);
                         }}
                         style={{ flex: 1, padding: '0.7rem 1rem' }}
                       >
@@ -4514,7 +4352,7 @@ export const DashboardPage: React.FC = () => {
                     </div>
                   </div>
 
-                  {/* ── 3 & 4. NAMA + KOD ─────────────────── */}
+                  {/* ── 3 & 4. NAMA + KEDUDUKAN ───────────── */}
                   <div className="form-row" style={{ marginBottom: '1rem' }}>
                     <div className="form-group">
                       <label style={{ display: 'block', marginBottom: '0.4rem', fontWeight: 600, fontSize: '0.82rem', color: 'var(--text-secondary)', textTransform: 'uppercase', letterSpacing: '0.06em' }}>
@@ -4532,40 +4370,7 @@ export const DashboardPage: React.FC = () => {
                     </div>
                     <div className="form-group">
                       <label style={{ display: 'block', marginBottom: '0.4rem', fontWeight: 600, fontSize: '0.82rem', color: 'var(--text-secondary)', textTransform: 'uppercase', letterSpacing: '0.06em' }}>
-                        4 · Kod / SKU
-                      </label>
-                      <input
-                        type="text"
-                        className="input-field"
-                        placeholder={`Contoh: ${itemKodKategori}-001`}
-                        value={itemSku}
-                        onChange={(e) => setItemSku(e.target.value)}
-                        style={{ padding: '0.7rem 1rem' }}
-                      />
-                    </div>
-                  </div>
-
-                  {/* ── 5 & 6. SEKSYEN + KEDUDUKAN ─────────── */}
-                  <div className="form-row" style={{ marginBottom: '1rem' }}>
-                    <div className="form-group">
-                      <label style={{ display: 'block', marginBottom: '0.4rem', fontWeight: 600, fontSize: '0.82rem', color: 'var(--text-secondary)', textTransform: 'uppercase', letterSpacing: '0.06em' }}>
-                        5 · Seksyen *
-                      </label>
-                      <select
-                        className="input-field"
-                        value={itemSeksyen}
-                        onChange={(e) => setItemSeksyen(e.target.value)}
-                        required
-                        style={{ padding: '0.7rem 1rem' }}
-                      >
-                        {editSeksyenOptions.map(s => (
-                          <option key={s} value={s}>{s}</option>
-                        ))}
-                      </select>
-                    </div>
-                    <div className="form-group">
-                      <label style={{ display: 'block', marginBottom: '0.4rem', fontWeight: 600, fontSize: '0.82rem', color: 'var(--text-secondary)', textTransform: 'uppercase', letterSpacing: '0.06em' }}>
-                        6 · Kedudukan Rak *
+                        4 · Kedudukan Rak *
                       </label>
                       <select
                         className="input-field"
@@ -4600,11 +4405,11 @@ export const DashboardPage: React.FC = () => {
                     </div>
                   </div>
 
-                  {/* ── 7, 8, 9. QTY + UNIT + MINIMA ─────── */}
+                  {/* ── 5, 6, 7. QTY + UNIT + MINIMA ─────── */}
                   <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '0.75rem', marginBottom: '0.5rem' }}>
                     <div className="form-group">
                       <label style={{ display: 'block', marginBottom: '0.4rem', fontWeight: 600, fontSize: '0.82rem', color: 'var(--text-secondary)', textTransform: 'uppercase', letterSpacing: '0.06em' }}>
-                        7 · Kuantiti Baki *
+                        5 · Kuantiti Baki *
                       </label>
                       <NumberInput
                         min="0"
@@ -4624,7 +4429,7 @@ export const DashboardPage: React.FC = () => {
                     </div>
                     <div className="form-group">
                       <label style={{ display: 'block', marginBottom: '0.4rem', fontWeight: 600, fontSize: '0.82rem', color: 'var(--text-secondary)', textTransform: 'uppercase', letterSpacing: '0.06em' }}>
-                        8 · Unit *
+                        6 · Unit *
                       </label>
                       <select
                         className="input-field"
@@ -4639,7 +4444,7 @@ export const DashboardPage: React.FC = () => {
                     </div>
                     <div className="form-group">
                       <label style={{ display: 'block', marginBottom: '0.4rem', fontWeight: 600, fontSize: '0.82rem', color: 'var(--text-secondary)', textTransform: 'uppercase', letterSpacing: '0.06em' }}>
-                        9 · Had Min *
+                        7 · Stok Minima *
                       </label>
                       <NumberInput
                         min="0"

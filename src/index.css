@@ -1884,7 +1884,7 @@ h1, h2, h3, h4, h5 {
   }
 
   .custom-table {
-    min-width: 840px; /* Ensures all columns are preserved without truncation */
+    min-width: 650px; /* Ensures all columns are preserved without truncation */
   }
 
   .custom-table th,
