@@ -345,8 +345,29 @@ export const DashboardPage: React.FC = () => {
     duplicateStoreNameCounts.set(key, (duplicateStoreNameCounts.get(key) ?? 0) + 1);
   }
 
-  // Dynamic unique lists for filters
+  // Dynamic unique lists for filters (based strictly on items in current store)
   const uniqueLocations = Array.from(new Set(filteredItems.map(item => item.location).filter(Boolean))).sort();
+  const activeCategoryCodes = new Set(
+    filteredItems
+      .map(item => (item.sku || '').split('-')[0].toUpperCase())
+      .filter(Boolean)
+  );
+  const workshopCategoryMap = new Map(
+    workshopCategories.map(cat => [cat.code.toUpperCase(), cat.label])
+  );
+  const availableCategories = Array.from(activeCategoryCodes)
+    .sort()
+    .map(code => ({
+      code,
+      label: workshopCategoryMap.get(code),
+    }));
+  const availableLetters = Array.from(
+    new Set(
+      filteredItems
+        .map(item => item.name.trim().charAt(0).toUpperCase())
+        .filter(Boolean)
+    )
+  ).sort();
 
   const searchedItems = filteredItems.filter((item) => {
     // 1. Text Search
@@ -1640,9 +1661,9 @@ export const DashboardPage: React.FC = () => {
                       onChange={(e) => setFilterKategori(e.target.value)}
                     >
                       <option value="Semua Kategori">Semua Kategori</option>
-                      {workshopCategories.map(cat => (
+                      {availableCategories.map(cat => (
                         <option key={cat.code} value={cat.code}>
-                          {cat.code} — {cat.label}
+                          {cat.label ? `${cat.code} — ${cat.label}` : cat.code}
                         </option>
                       ))}
                     </select>
@@ -1681,7 +1702,7 @@ export const DashboardPage: React.FC = () => {
                       onChange={(e) => setFilterAbjad(e.target.value)}
                     >
                       <option value="Semua Abjad">Semua Abjad</option>
-                      {Array.from({ length: 26 }, (_, i) => String.fromCharCode(65 + i)).map(char => (
+                      {availableLetters.map(char => (
                         <option key={char} value={char}>{char}</option>
                       ))}
                     </select>
