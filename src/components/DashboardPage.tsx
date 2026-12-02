@@ -1897,6 +1897,8 @@ export const DashboardPage: React.FC = () => {
                       // Derive category badge code from SKU prefix or kategori
                       const skuPrefix = item.sku.split('-')[0].toUpperCase();
                       const kategoriCode = skuPrefix || (item.kategori === 'peralatan' ? 'AT' : 'AK');
+                      const matchedCat = workshopCategories.find(c => c.code.toUpperCase() === kategoriCode);
+                      const categoryTooltip = matchedCat ? `${matchedCat.code} — ${matchedCat.label}` : kategoriCode;
                       const badgeStyles = getCategoryBadgeStyles(kategoriCode);
                       const isDuplicateInStore =
                         (duplicateStoreNameCounts.get(`${item.store}::${normalizeItemName(item.name)}`) ?? 0) > 1;
@@ -1938,18 +1940,22 @@ export const DashboardPage: React.FC = () => {
 
                           {/* 3. KATEGORI badge */}
                           <td>
-                            <span style={{
-                              display: 'inline-block',
-                              fontFamily: 'var(--font-mono)',
-                              fontSize: '0.7rem',
-                              fontWeight: 700,
-                              letterSpacing: '0.04em',
-                              padding: '0.22rem 0.55rem',
-                              borderRadius: '6px',
-                              background: badgeStyles.bg,
-                              color: badgeStyles.color,
-                              border: `1px solid ${badgeStyles.border}`,
-                            }}>
+                            <span
+                              title={categoryTooltip}
+                              style={{
+                                display: 'inline-block',
+                                fontFamily: 'var(--font-mono)',
+                                fontSize: '0.7rem',
+                                fontWeight: 700,
+                                letterSpacing: '0.04em',
+                                padding: '0.22rem 0.55rem',
+                                borderRadius: '6px',
+                                background: badgeStyles.bg,
+                                color: badgeStyles.color,
+                                border: `1px solid ${badgeStyles.border}`,
+                                cursor: 'help',
+                              }}
+                            >
                               {kategoriCode}
                             </span>
                           </td>
