@@ -193,6 +193,19 @@
   background: rgba(79, 70, 229, 0.04);
   border-color: #cbd5e1;
 }
+[data-theme="light"] .import-inline-input,
+[data-theme="light"] .import-inline-select {
+  background: #f8fafc;
+  border-color: #cbd5e1;
+  color: #0f172a;
+}
+[data-theme="light"] .import-inline-select option {
+  background: #ffffff;
+  color: #0f172a;
+}
+[data-theme="light"] .import-footer {
+  background: #f8fafc;
+}
 
 [data-theme="light"] .auth-header h1 {
   background: linear-gradient(to right, #0f172a, #475569);

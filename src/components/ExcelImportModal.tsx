@@ -362,6 +362,15 @@ export const ExcelImportModal: React.FC<ExcelImportModalProps> = ({ onClose }) =
     return map;
   }, [existingItems]);
 
+  const existingRackOptions = useMemo(() => {
+    const set = new Set<string>();
+    for (const item of existingItems) {
+      const loc = (item.location || '').trim();
+      if (loc) set.add(loc);
+    }
+    return Array.from(set).sort();
+  }, [existingItems]);
+
   // ── State ──────────────────────────────────────────────────────────────────
   const [rows, setRows] = useState<ImportRow[]>([]);
   const [isDragging, setIsDragging] = useState(false);
@@ -522,7 +531,7 @@ export const ExcelImportModal: React.FC<ExcelImportModalProps> = ({ onClose }) =
           const jenis = fields.jenis ? normalizeJenis(fields.jenis) : 'Peralatan';
           let kategori = (fields.kategori || '').trim();
           let kod = (fields.kod || '').trim().toUpperCase();
-          const lokasi = fields.lokasi || 'RAK-A1';
+          const rawLokasi = (fields.lokasi || '').trim();
           const importedStatus = (fields.status || '').trim() || undefined;
 
           // Match code/label against active workshop categories + KATEGORI_LIST
@@ -582,6 +591,7 @@ export const ExcelImportModal: React.FC<ExcelImportModalProps> = ({ onClose }) =
           if (normName) seenInFile.add(normName);
 
           const isDuplicate = Boolean(matchedExisting) || isInFileDuplicate;
+          const lokasi = rawLokasi || matchedExisting?.location || 'RAK-A1';
 
           const rowItem: ImportRow = {
             _id: generateTempId(),
@@ -736,8 +746,10 @@ export const ExcelImportModal: React.FC<ExcelImportModalProps> = ({ onClose }) =
 
       if (matchedBase && row.duplicateAction === 'add_stock') {
         const oldQty = matchedBase.quantity;
+        const nextLocation = row.lokasi.trim() || matchedBase.location;
         const nextItem: InventoryItem = {
           ...matchedBase,
+          location: nextLocation,
           quantity: oldQty + bakiNum,
           totalQuantity: matchedBase.totalQuantity + bakiNum,
         };
@@ -755,7 +767,7 @@ export const ExcelImportModal: React.FC<ExcelImportModalProps> = ({ onClose }) =
         sku: generatedSku,
         quantity: bakiNum,
         totalQuantity: Math.max(jumlahNum, bakiNum),
-        location: row.lokasi || 'RAK-A1',
+        location: row.lokasi.trim() || 'RAK-A1',
         kategori: row.jenis === 'Barang Luak' ? 'habis_pakai' : 'peralatan',
         unit: (row.unit || 'unit').trim() || 'unit',
         stokMinima: Number(row.hadStokMin),
@@ -982,6 +994,13 @@ export const ExcelImportModal: React.FC<ExcelImportModalProps> = ({ onClose }) =
                   </div>
                 )}
 
+                {/* ── Cadangan Rak Sedia Ada (Datalist) ── */}
+                <datalist id="import-rack-options">
+                  {existingRackOptions.map(rack => (
+                    <option key={rack} value={rack} />
+                  ))}
+                </datalist>
+
                 {/* ── Preview Table ── */}
                 <div className="import-table-wrapper" style={{ flex: 1, minHeight: 0 }}>
                   <table className="import-table">
@@ -1000,7 +1019,7 @@ export const ExcelImportModal: React.FC<ExcelImportModalProps> = ({ onClose }) =
                         <th style={{ minWidth: 210 }}>Nama Alatan</th>
                         <th style={{ minWidth: 110 }}>Jenis</th>
                         <th style={{ minWidth: 90 }}>Kategori</th>
-                        <th style={{ minWidth: 110 }}>Kedudukan</th>
+                        <th style={{ minWidth: 145 }}>Kedudukan</th>
                         <th className="import-th-required" style={{ minWidth: 95 }}>Baki Stok <span className="required-star">*</span></th>
                         <th className="import-th-required" style={{ minWidth: 95 }}>Had Stok Min <span className="required-star">*</span></th>
                         <th className="import-th-required" style={{ minWidth: 85 }}>Unit <span className="required-star">*</span></th>
@@ -1118,8 +1137,19 @@ export const ExcelImportModal: React.FC<ExcelImportModalProps> = ({ onClose }) =
                                 <KategoriBadge value={row.kod} />
                               </td>
 
-                              {/* Kedudukan */}
-                              <td className="import-td-sm" style={{ color: '#94a3b8', fontSize: '0.75rem' }}>{row.lokasi}</td>
+                              {/* Kedudukan (editable + cadangan rak sedia ada) */}
+                              <td className="import-td-input">
+                                <input
+                                  type="text"
+                                  list="import-rack-options"
+                                  className="import-inline-input"
+                                  style={{ width: 130 }}
+                                  value={row.lokasi}
+                                  placeholder="Contoh: RAK-A1"
+                                  disabled={!row.isSelected}
+                                  onChange={(e) => updateRow(row._id, 'lokasi', e.target.value)}
+                                />
+                              </td>
 
                               {/* Baki Stok (editable) */}
                               <td className="import-td-input">
