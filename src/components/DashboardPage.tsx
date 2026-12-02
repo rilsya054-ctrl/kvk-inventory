@@ -59,6 +59,9 @@ const parseMsMyDate = (dateStr: string): Date => {
   return new Date(year, month - 1, day, hour, minute);
 };
 
+const normalizeItemName = (name: string): string =>
+  name.trim().toLowerCase().replace(/\s+/g, ' ');
+
 const getCategoryBadgeStyles = (code: string) => {
   const hash = code.split('').reduce((acc, char) => acc + char.charCodeAt(0), 0);
   const colors = [
@@ -332,6 +335,15 @@ export const DashboardPage: React.FC = () => {
       ? item.workshop === user.workshop
       : item.store === user.selectedStore && item.workshop === user.workshop
   );
+
+  // Count normalized item names per store to detect duplicate records
+  const duplicateStoreNameCounts = new Map<string, number>();
+  for (const fi of filteredItems) {
+    const norm = normalizeItemName(fi.name);
+    if (!norm) continue;
+    const key = `${fi.store}::${norm}`;
+    duplicateStoreNameCounts.set(key, (duplicateStoreNameCounts.get(key) ?? 0) + 1);
+  }
 
   // Dynamic unique lists for filters
   const uniqueLocations = Array.from(new Set(filteredItems.map(item => item.location).filter(Boolean))).sort();
@@ -1886,6 +1898,8 @@ export const DashboardPage: React.FC = () => {
                       const skuPrefix = item.sku.split('-')[0].toUpperCase();
                       const kategoriCode = skuPrefix || (item.kategori === 'peralatan' ? 'AT' : 'AK');
                       const badgeStyles = getCategoryBadgeStyles(kategoriCode);
+                      const isDuplicateInStore =
+                        (duplicateStoreNameCounts.get(`${item.store}::${normalizeItemName(item.name)}`) ?? 0) > 1;
 
                       return (
                         <tr key={item.id}>
@@ -1897,7 +1911,29 @@ export const DashboardPage: React.FC = () => {
 
                           {/* 2. NAMA ALATAN */}
                           <td>
-                            <div style={{ fontWeight: 600, color: 'var(--text-primary)' }}>{item.name}</div>
+                            <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', flexWrap: 'wrap' }}>
+                              <span style={{ fontWeight: 600, color: 'var(--text-primary)' }}>{item.name}</span>
+                              {isDuplicateInStore && (
+                                <span
+                                  title="Terdapat lebih daripada 1 rekod dengan nama yang sama dalam stor ini"
+                                  style={{
+                                    display: 'inline-flex',
+                                    alignItems: 'center',
+                                    gap: '0.2rem',
+                                    fontSize: '0.68rem',
+                                    fontWeight: 700,
+                                    padding: '0.12rem 0.45rem',
+                                    borderRadius: '999px',
+                                    background: 'rgba(245, 158, 11, 0.15)',
+                                    color: '#fbbf24',
+                                    border: '1px solid rgba(245, 158, 11, 0.35)',
+                                    whiteSpace: 'nowrap',
+                                  }}
+                                >
+                                  ⚠️ Bertindih
+                                </span>
+                              )}
+                            </div>
                           </td>
 
                           {/* 3. KATEGORI badge */}
@@ -3964,6 +4000,29 @@ export const DashboardPage: React.FC = () => {
         const existingRacks = Array.from(new Set(filteredItems.map(i => i.location).filter(Boolean)));
         const isAuthorized = user.role === 'Ketua Bengkel' || user.role === 'PIC';
 
+        const normalizedTypedName = normalizeItemName(itemName);
+        const existingDuplicateItem = normalizedTypedName
+          ? filteredItems.find(i => normalizeItemName(i.name) === normalizedTypedName)
+          : undefined;
+
+        const handleAddStockToExisting = (targetItem: InventoryItem) => {
+          if (itemQty === '' || Number(itemQty) <= 0) {
+            alert('Sila isi kuantiti mula yang sah untuk ditambah ke stok sedia ada.');
+            return;
+          }
+          const qtyToAdd = Number(itemQty);
+          const oldQty = targetItem.quantity;
+          updateItem(
+            {
+              ...targetItem,
+              quantity: oldQty + qtyToAdd,
+              totalQuantity: targetItem.totalQuantity + qtyToAdd,
+            },
+            oldQty
+          );
+          setIsAddModalOpen(false);
+        };
+
         return (
           <div className="modal-overlay" onClick={() => setIsAddModalOpen(false)}>
             <div className="glass-panel" style={{
@@ -4106,6 +4165,43 @@ export const DashboardPage: React.FC = () => {
                         required
                         style={{ padding: '0.7rem 1rem' }}
                       />
+                      {existingDuplicateItem && (
+                        <div
+                          style={{
+                            marginTop: '0.5rem',
+                            padding: '0.65rem 0.75rem',
+                            borderRadius: '8px',
+                            background: 'rgba(245, 158, 11, 0.12)',
+                            border: '1px solid rgba(245, 158, 11, 0.4)',
+                            color: '#fbbf24',
+                            fontSize: '0.78rem',
+                            display: 'flex',
+                            flexDirection: 'column',
+                            gap: '0.5rem',
+                          }}
+                        >
+                          <span>
+                            ⚠️ Barang ini sudah wujud di <strong>{existingDuplicateItem.location}</strong> (Baki: <strong>{existingDuplicateItem.quantity} {existingDuplicateItem.unit}</strong>).
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => handleAddStockToExisting(existingDuplicateItem)}
+                            style={{
+                              alignSelf: 'flex-start',
+                              padding: '0.4rem 0.75rem',
+                              borderRadius: '6px',
+                              border: '1px solid rgba(245, 158, 11, 0.5)',
+                              background: 'rgba(245, 158, 11, 0.22)',
+                              color: '#fde68a',
+                              fontSize: '0.75rem',
+                              fontWeight: 700,
+                              cursor: 'pointer',
+                            }}
+                          >
+                            ➕ Tambah Kuantiti ke Stok Sedia Ada
+                          </button>
+                        </div>
+                      )}
                     </div>
                     <div className="form-group">
                       <label style={{ display: 'block', marginBottom: '0.4rem', fontWeight: 600, fontSize: '0.82rem', color: 'var(--text-secondary)', textTransform: 'uppercase', letterSpacing: '0.06em' }}>

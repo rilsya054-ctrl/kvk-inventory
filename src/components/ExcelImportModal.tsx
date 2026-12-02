@@ -1,9 +1,12 @@
 import React, { useState, useCallback, useRef, useMemo } from 'react';
 import * as XLSX from 'xlsx';
 import { useInventory } from '../context/InventoryContext';
+import { STOR_INDUK, type InventoryItem } from '../types';
 import { getWorkshopCategories } from './WorkshopCategoryManager';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
+
+type DuplicateAction = 'add_stock' | 'create_new';
 
 interface ImportRow {
   _id: string;
@@ -19,6 +22,10 @@ interface ImportRow {
   hadStokMin: number | '';
   lokasi: string;
   importedStatus?: string;
+  // Duplicate detection
+  matchedItemId?: string;
+  isInFileDuplicate: boolean;
+  duplicateAction: DuplicateAction;
   // Parse status
   hasError: boolean;
   errorMsg: string;
@@ -69,6 +76,9 @@ const TEMPLATE_SAMPLE_ROWS = [
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
 const generateTempId = () => '_' + Math.random().toString(36).substr(2, 9);
+
+const normalizeItemName = (name: string): string =>
+  name.trim().toLowerCase().replace(/\s+/g, ' ');
 
 const normalizeJenis = (val: string): 'Peralatan' | 'Barang Luak' => {
   const lower = (val || '').toLowerCase().trim();
@@ -322,7 +332,35 @@ const KategoriBadge: React.FC<{ value: string }> = ({ value }) => {
 // ─── Main Component ───────────────────────────────────────────────────────────
 
 export const ExcelImportModal: React.FC<ExcelImportModalProps> = ({ onClose }) => {
-  const { addItem, user } = useInventory();
+  const { addItem, updateItem, items, user } = useInventory();
+
+  const existingItems = useMemo(() => {
+    if (!user) return [];
+    return items.filter(
+      item =>
+        item.workshop === user.workshop &&
+        (user.selectedStore === STOR_INDUK || item.store === user.selectedStore)
+    );
+  }, [items, user]);
+
+  const existingByName = useMemo(() => {
+    const map = new Map<string, InventoryItem>();
+    for (const item of existingItems) {
+      const key = normalizeItemName(item.name);
+      if (key && !map.has(key)) {
+        map.set(key, item);
+      }
+    }
+    return map;
+  }, [existingItems]);
+
+  const existingById = useMemo(() => {
+    const map = new Map<string, InventoryItem>();
+    for (const item of existingItems) {
+      map.set(item.id, item);
+    }
+    return map;
+  }, [existingItems]);
 
   // ── State ──────────────────────────────────────────────────────────────────
   const [rows, setRows] = useState<ImportRow[]>([]);
@@ -477,6 +515,7 @@ export const ExcelImportModal: React.FC<ExcelImportModalProps> = ({ onClose }) =
         }
 
         const workshopCategories = user?.workshop ? getWorkshopCategories(user.workshop) : [];
+        const seenInFile = new Set<string>();
 
         const mapped: ImportRow[] = parsedRowsData.map(({ fields, rawBaki, rawJumlah, rawUnit, rawHadMin }) => {
           const namaBarang = fields.namaBarang || '';
@@ -536,6 +575,14 @@ export const ExcelImportModal: React.FC<ExcelImportModalProps> = ({ onClose }) =
           const parsedHadMin = cleanNumericValue(rawHadMin);
           const hadStokMin = parsedHadMin !== null ? parsedHadMin : 5;
 
+          // 5. Duplicate detection (store + in-file)
+          const normName = normalizeItemName(namaBarang);
+          const matchedExisting = normName ? existingByName.get(normName) : undefined;
+          const isInFileDuplicate = Boolean(normName && seenInFile.has(normName));
+          if (normName) seenInFile.add(normName);
+
+          const isDuplicate = Boolean(matchedExisting) || isInFileDuplicate;
+
           const rowItem: ImportRow = {
             _id: generateTempId(),
             isSelected: false,
@@ -549,6 +596,9 @@ export const ExcelImportModal: React.FC<ExcelImportModalProps> = ({ onClose }) =
             unit,
             hadStokMin,
             importedStatus,
+            matchedItemId: matchedExisting?.id,
+            isInFileDuplicate,
+            duplicateAction: matchedExisting ? 'add_stock' : 'create_new',
             hasError: false,
             errorMsg: '',
           };
@@ -559,7 +609,8 @@ export const ExcelImportModal: React.FC<ExcelImportModalProps> = ({ onClose }) =
           if (rowItem.kuantitiBaki === '') errors.push('Baki Stok diperlukan');
           rowItem.hasError = errors.length > 0;
           rowItem.errorMsg = errors.join(', ');
-          rowItem.isSelected = !rowItem.hasError;
+          // Uncheck duplicate rows by default so users do not blindly create duplicates
+          rowItem.isSelected = !rowItem.hasError && !isDuplicate;
 
           return rowItem;
         }).filter(r => r.namaBarang && r.namaBarang.length > 0);
@@ -575,7 +626,7 @@ export const ExcelImportModal: React.FC<ExcelImportModalProps> = ({ onClose }) =
       }
     };
     reader.readAsArrayBuffer(file);
-  }, [user?.workshop]);
+  }, [existingByName, user?.workshop]);
 
   const handleFile = (file: File | null) => {
     if (!file) return;
@@ -597,8 +648,25 @@ export const ExcelImportModal: React.FC<ExcelImportModalProps> = ({ onClose }) =
 
   // ── Filtered Preview Rows ─────────────────────────────────────────────────
 
+  const duplicateSummary = useMemo(() => {
+    let storeCount = 0;
+    let inFileCount = 0;
+    for (const r of rows) {
+      const hasStoreMatch = Boolean(r.matchedItemId && existingById.has(r.matchedItemId));
+      if (hasStoreMatch) storeCount++;
+      if (r.isInFileDuplicate) inFileCount++;
+    }
+    const total = rows.filter(
+      r => (r.matchedItemId && existingById.has(r.matchedItemId)) || r.isInFileDuplicate
+    ).length;
+    return { storeCount, inFileCount, total };
+  }, [rows, existingById]);
+
   const filteredRows = useMemo(() => {
     return rows.filter(r => {
+      const isStoreDup = Boolean(r.matchedItemId && existingById.has(r.matchedItemId));
+      const isRowDup = isStoreDup || r.isInFileDuplicate;
+
       if (previewSearch) {
         const term = previewSearch.toLowerCase();
         const matchesName = r.namaBarang.toLowerCase().includes(term);
@@ -610,10 +678,11 @@ export const ExcelImportModal: React.FC<ExcelImportModalProps> = ({ onClose }) =
       if (previewKategori !== 'Semua' && r.kod !== previewKategori && r.kategori !== previewKategori) return false;
       if (previewStatus === 'Dipilih' && !r.isSelected) return false;
       if (previewStatus === 'Tidak Dipilih' && r.isSelected) return false;
+      if (previewStatus === 'Bertindih' && !isRowDup) return false;
       if (previewStatus === 'Ada Ralat' && !r.hasError) return false;
       return true;
     });
-  }, [rows, previewSearch, previewJenis, previewKategori, previewStatus]);
+  }, [rows, existingById, previewSearch, previewJenis, previewKategori, previewStatus]);
 
   // ── Checkbox Logic ─────────────────────────────────────────────────────────
 
@@ -654,9 +723,29 @@ export const ExcelImportModal: React.FC<ExcelImportModalProps> = ({ onClose }) =
     setIsSaving(true);
     await new Promise(r => setTimeout(r, 400));
 
+    // Track cumulative stock updates if multiple selected rows target the same existing item
+    const updatedItemsMap = new Map<string, InventoryItem>();
+
     totalSelected.forEach((row, index) => {
       const bakiNum = Number(row.kuantitiBaki);
       const jumlahNum = row.jumlahStok !== '' ? Number(row.jumlahStok) : bakiNum;
+
+      const matchedBase = row.matchedItemId
+        ? (updatedItemsMap.get(row.matchedItemId) ?? existingById.get(row.matchedItemId))
+        : undefined;
+
+      if (matchedBase && row.duplicateAction === 'add_stock') {
+        const oldQty = matchedBase.quantity;
+        const nextItem: InventoryItem = {
+          ...matchedBase,
+          quantity: oldQty + bakiNum,
+          totalQuantity: matchedBase.totalQuantity + bakiNum,
+        };
+        updatedItemsMap.set(matchedBase.id, nextItem);
+        updateItem(nextItem, oldQty);
+        return;
+      }
+
       const kodKategori = (row.kod || 'AT').trim().toUpperCase().replace(/[^A-Z0-9]/g, '') || 'AT';
       const generatedSku = `${kodKategori}-${Date.now().toString(36).toUpperCase().slice(-4)}-${index}`;
 
@@ -856,6 +945,7 @@ export const ExcelImportModal: React.FC<ExcelImportModalProps> = ({ onClose }) =
                     <option value="Semua">Semua Status</option>
                     <option value="Dipilih">✅ Dipilih</option>
                     <option value="Tidak Dipilih">☐ Tidak Dipilih</option>
+                    <option value="Bertindih">⚠️ Bertindih ({duplicateSummary.total})</option>
                     <option value="Ada Ralat">⚠️ Ada Ralat</option>
                   </select>
 
@@ -864,6 +954,33 @@ export const ExcelImportModal: React.FC<ExcelImportModalProps> = ({ onClose }) =
                     {filteredRows.length}/{rows.length} baris
                   </span>
                 </div>
+
+                {/* ── Duplicate Detection Summary Banner ── */}
+                {duplicateSummary.total > 0 && (
+                  <div style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    gap: '0.75rem',
+                    flexWrap: 'wrap',
+                    padding: '0.55rem 1.25rem',
+                    background: 'rgba(245, 158, 11, 0.12)',
+                    borderBottom: '1px solid rgba(245, 158, 11, 0.3)',
+                    color: '#fbbf24',
+                    fontSize: '0.78rem',
+                    fontWeight: 600,
+                    flexShrink: 0,
+                  }}>
+                    <span>
+                      ⚠️ {duplicateSummary.total} barang bertindih dikesan
+                      {duplicateSummary.storeCount > 0 ? ` (${duplicateSummary.storeCount} sudah wujud dalam stor ini` : ' ('}
+                      {duplicateSummary.inFileCount > 0
+                        ? `${duplicateSummary.storeCount > 0 ? ', ' : ''}${duplicateSummary.inFileCount} pendua dalam fail Excel)`
+                        : ')'}
+                      {' — '}dinyahpilih secara lalai. Pilih tindakan (Tambah Stok / Cipta Baru) dan tandakan jika mahu import.
+                    </span>
+                  </div>
+                )}
 
                 {/* ── Preview Table ── */}
                 <div className="import-table-wrapper" style={{ flex: 1, minHeight: 0 }}>
@@ -880,7 +997,7 @@ export const ExcelImportModal: React.FC<ExcelImportModalProps> = ({ onClose }) =
                             title="Pilih / Nyahpilih Semua (dalam paparan)"
                           />
                         </th>
-                        <th style={{ minWidth: 180 }}>Nama Alatan</th>
+                        <th style={{ minWidth: 210 }}>Nama Alatan</th>
                         <th style={{ minWidth: 110 }}>Jenis</th>
                         <th style={{ minWidth: 90 }}>Kategori</th>
                         <th style={{ minWidth: 110 }}>Kedudukan</th>
@@ -888,18 +1005,20 @@ export const ExcelImportModal: React.FC<ExcelImportModalProps> = ({ onClose }) =
                         <th className="import-th-required" style={{ minWidth: 95 }}>Had Stok Min <span className="required-star">*</span></th>
                         <th className="import-th-required" style={{ minWidth: 85 }}>Unit <span className="required-star">*</span></th>
                         <th style={{ minWidth: 115 }}>Status</th>
+                        <th style={{ minWidth: 135 }}>Tindakan</th>
                       </tr>
                     </thead>
                     <tbody>
                       {filteredRows.length === 0 ? (
                         <tr>
-                          <td colSpan={9} style={{ textAlign: 'center', padding: '2rem', color: '#64748b', fontSize: '0.85rem' }}>
+                          <td colSpan={10} style={{ textAlign: 'center', padding: '2rem', color: '#64748b', fontSize: '0.85rem' }}>
                             Tiada baris yang sepadan dengan penapis semasa.
                           </td>
                         </tr>
                       ) : (
                         filteredRows.map((row) => {
                           const rowErr = getRowError(row);
+                          const matchedExisting = row.matchedItemId ? existingById.get(row.matchedItemId) : undefined;
                           const qtyNum = row.kuantitiBaki === '' ? null : Number(row.kuantitiBaki);
                           const minNum = row.hadStokMin === '' ? 5 : Number(row.hadStokMin);
                           const computedStatus =
@@ -932,12 +1051,52 @@ export const ExcelImportModal: React.FC<ExcelImportModalProps> = ({ onClose }) =
                                 />
                               </td>
 
-                              {/* Static: Nama Alatan */}
+                              {/* Nama Alatan + Duplicate Warning Badge */}
                               <td className="import-td-name">
-                                <span className="import-item-name" title={row.namaBarang}>{row.namaBarang}</span>
-                                {row.hasError && !row.isSelected && (
-                                  <span title={row.errorMsg} style={{ marginLeft: 4, color: '#f97316', fontSize: '0.65rem' }}>⚠️</span>
-                                )}
+                                <div style={{ display: 'flex', flexDirection: 'column', gap: '0.25rem' }}>
+                                  <div>
+                                    <span className="import-item-name" title={row.namaBarang}>{row.namaBarang}</span>
+                                    {row.hasError && !row.isSelected && (
+                                      <span title={row.errorMsg} style={{ marginLeft: 4, color: '#f97316', fontSize: '0.65rem' }}>⚠️</span>
+                                    )}
+                                  </div>
+                                  {matchedExisting && (
+                                    <span style={{
+                                      display: 'inline-flex',
+                                      alignItems: 'center',
+                                      alignSelf: 'flex-start',
+                                      gap: '0.25rem',
+                                      background: 'rgba(245, 158, 11, 0.16)',
+                                      color: '#fbbf24',
+                                      border: '1px solid rgba(245, 158, 11, 0.35)',
+                                      borderRadius: 4,
+                                      padding: '1px 6px',
+                                      fontSize: '0.68rem',
+                                      fontWeight: 700,
+                                      whiteSpace: 'nowrap',
+                                    }}>
+                                      ⚠️ Wujud (Baki: {matchedExisting.quantity})
+                                    </span>
+                                  )}
+                                  {row.isInFileDuplicate && (
+                                    <span style={{
+                                      display: 'inline-flex',
+                                      alignItems: 'center',
+                                      alignSelf: 'flex-start',
+                                      gap: '0.25rem',
+                                      background: 'rgba(249, 115, 22, 0.16)',
+                                      color: '#fb923c',
+                                      border: '1px solid rgba(249, 115, 22, 0.35)',
+                                      borderRadius: 4,
+                                      padding: '1px 6px',
+                                      fontSize: '0.68rem',
+                                      fontWeight: 700,
+                                      whiteSpace: 'nowrap',
+                                    }}>
+                                      ⚠️ Pendua dalam fail Excel
+                                    </span>
+                                  )}
+                                </div>
                               </td>
 
                               {/* Jenis (editable) */}
@@ -1010,6 +1169,25 @@ export const ExcelImportModal: React.FC<ExcelImportModalProps> = ({ onClose }) =
                                     title={row.importedStatus ? `Status dalam fail: ${row.importedStatus}` : undefined}
                                   >
                                     {computedStatus}
+                                  </span>
+                                )}
+                              </td>
+
+                              {/* Tindakan untuk baris bertindih */}
+                              <td className="import-td-input">
+                                {matchedExisting ? (
+                                  <select
+                                    className="import-inline-select"
+                                    style={{ width: 130 }}
+                                    value={row.duplicateAction}
+                                    onChange={(e) => updateRow(row._id, 'duplicateAction', e.target.value as DuplicateAction)}
+                                  >
+                                    <option value="add_stock">➕ Tambah Stok</option>
+                                    <option value="create_new">🆕 Cipta Baru</option>
+                                  </select>
+                                ) : (
+                                  <span style={{ color: '#64748b', fontSize: '0.72rem' }}>
+                                    {row.isInFileDuplicate ? '🆕 Cipta Baru' : '🆕 Rekod Baru'}
                                   </span>
                                 )}
                               </td>
