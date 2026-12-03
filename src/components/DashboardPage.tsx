@@ -3,7 +3,7 @@ import * as XLSX from 'xlsx';
 import jsPDF from 'jspdf';
 import autoTable from 'jspdf-autotable';
 import { useInventory } from '../context/InventoryContext';
-import type { InventoryItem, UserAccount } from '../types';
+import type { InventoryItem, Transaction, UserAccount } from '../types';
 import { STOR_INDUK } from '../types';
 import { ExcelImportModal } from './ExcelImportModal';
 import TransferModal from './TransferModal';
@@ -213,6 +213,27 @@ export const DashboardPage: React.FC = () => {
   const [isImportModalOpen, setIsImportModalOpen] = useState(false);
   const [isTransferModalOpen, setIsTransferModalOpen] = useState(false);
   const [transferModalInitialTab, setTransferModalInitialTab] = useState<'borang' | 'senarai'>('borang');
+  const [returnModalTx, setReturnModalTx] = useState<Transaction | null>(null);
+  const [returnQtyInput, setReturnQtyInput] = useState<number | ''>(1);
+  const [returnNoteInput, setReturnNoteInput] = useState('');
+
+  const handleOpenReturnModal = (loan: Transaction) => {
+    setReturnModalTx(loan);
+    setReturnQtyInput(loan.quantity);
+    setReturnNoteInput('');
+  };
+
+  const handleConfirmReturnSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!returnModalTx) return;
+    if (returnQtyInput === '' || Number(returnQtyInput) < 1 || Number(returnQtyInput) > returnModalTx.quantity) {
+      alert(`Sila masukkan kuantiti pulangan antara 1 hingga ${returnModalTx.quantity}.`);
+      return;
+    }
+    returnItems(returnModalTx.id, Number(returnQtyInput), returnNoteInput);
+    setReturnModalTx(null);
+    setReturnNoteInput('');
+  };
 
   // Pending transfer count for this workshop (Ketua Bengkel only)
   const pendingCount = user
@@ -1549,10 +1570,10 @@ export const DashboardPage: React.FC = () => {
                                         )}
                                       </td>
                                       <td style={{ textAlign: 'right' }}>
-                                        {(user.name === loan.borrowerName || user.role === 'Ketua Bengkel' || user.role === 'PIC') ? (
+                                        {(user.role === 'Ketua Bengkel' || user.role === 'PIC') ? (
                                           <button
                                             id={`dash-return-btn-${loan.id}`}
-                                            onClick={() => returnItems(loan.id)}
+                                            onClick={() => handleOpenReturnModal(loan)}
                                             className="btn btn-secondary"
                                             style={{
                                               padding: '0.35rem 0.65rem',
@@ -1566,7 +1587,9 @@ export const DashboardPage: React.FC = () => {
                                             ↩ Pulang
                                           </button>
                                         ) : (
-                                          <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>-</span>
+                                          <span style={{ fontSize: '0.74rem', color: 'var(--text-muted)', fontStyle: 'italic' }}>
+                                            Serah di kaunter stor
+                                          </span>
                                         )}
                                       </td>
                                     </tr>
@@ -2190,17 +2213,19 @@ export const DashboardPage: React.FC = () => {
                               <td data-label="Target Pulang" style={{ color: 'var(--warning)', fontWeight: 500 }}>{loan.tarikhJangkaPulang || '-'}</td>
                               <td data-label="Status"><span className="status-badge approved">Diluluskan</span></td>
                               <td data-label="Tindakan" style={{ textAlign: 'right' }}>
-                                {(user.name === loan.borrowerName || user.role === 'Ketua Bengkel' || user.role === 'PIC') ? (
+                                {(user.role === 'Ketua Bengkel' || user.role === 'PIC') ? (
                                   <button
                                     id={`return-btn-${loan.id}`}
-                                    onClick={() => returnItems(loan.id)}
+                                    onClick={() => handleOpenReturnModal(loan)}
                                     className="btn btn-secondary"
                                     style={{ padding: '0.4rem 0.8rem', fontSize: '0.85rem', borderColor: 'var(--primary)', color: '#a5b4fc' }}
                                   >
                                     ↩ Pulangkan
                                   </button>
                                 ) : (
-                                  <span style={{ fontSize: '0.85rem', color: 'var(--text-muted)' }}>Tiada Tindakan</span>
+                                  <span style={{ fontSize: '0.82rem', color: 'var(--text-muted)', fontStyle: 'italic' }}>
+                                    Serah di kaunter stor
+                                  </span>
                                 )}
                               </td>
                             </tr>
@@ -4697,6 +4722,97 @@ export const DashboardPage: React.FC = () => {
           </div>
         </div>
       )}
+
+      {/* Return Confirmation Modal (Penuh & Separa) */}
+      {returnModalTx && (() => {
+        const returnItemUnit = items.find(i => i.id === returnModalTx.itemId)?.unit || 'unit';
+        const parsedQty = returnQtyInput === '' ? 0 : Number(returnQtyInput);
+        const remainingAfter = Math.max(0, returnModalTx.quantity - parsedQty);
+        const isPartial = parsedQty >= 1 && parsedQty < returnModalTx.quantity;
+
+        return (
+          <div className="modal-overlay" onClick={() => setReturnModalTx(null)}>
+            <div className="modal-content glass-panel" onClick={e => e.stopPropagation()}>
+              <div className="modal-header">
+                <h3>↩ Pengesahan Pemulangan Barang</h3>
+                <button className="btn-close" onClick={() => setReturnModalTx(null)}>&times;</button>
+              </div>
+              <form onSubmit={handleConfirmReturnSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '1.1rem' }}>
+                <div style={{
+                  background: 'rgba(255,255,255,0.03)',
+                  padding: '1rem',
+                  borderRadius: 'var(--radius-md)',
+                  border: '1px solid var(--card-border)',
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: '0.35rem',
+                }}>
+                  <div style={{ fontSize: '0.82rem', color: 'var(--text-secondary)' }}>
+                    Peminjam: <strong style={{ color: 'var(--text-primary)' }}>{returnModalTx.borrowerName}</strong> ({returnModalTx.borrowerRole})
+                  </div>
+                  <div style={{ fontSize: '0.95rem', fontWeight: 700, color: 'var(--text-primary)' }}>
+                    {returnModalTx.itemName}
+                  </div>
+                  <div style={{ fontSize: '0.84rem', color: 'var(--text-secondary)' }}>
+                    Kuantiti Belum Pulang: <strong style={{ color: 'var(--warning)' }}>{returnModalTx.quantity} {returnItemUnit}</strong>
+                  </div>
+                </div>
+
+                <div className="form-group" style={{ marginBottom: 0 }}>
+                  <label htmlFor="return-qty-input">
+                    Kuantiti Dipulangkan Sekarang ({returnItemUnit}) *
+                  </label>
+                  <NumberInput
+                    id="return-qty-input"
+                    min={1}
+                    max={returnModalTx.quantity}
+                    className="input-field"
+                    value={returnQtyInput}
+                    onChange={setReturnQtyInput}
+                    required
+                  />
+                  {isPartial && (
+                    <div style={{
+                      marginTop: '0.5rem',
+                      padding: '0.5rem 0.75rem',
+                      borderRadius: '6px',
+                      background: 'rgba(245, 158, 11, 0.12)',
+                      border: '1px solid rgba(245, 158, 11, 0.35)',
+                      color: '#fbbf24',
+                      fontSize: '0.78rem',
+                    }}>
+                      ℹ️ Pulangan separa: baki belum pulang akan kekal sebanyak <strong>{remainingAfter} {returnItemUnit}</strong>.
+                    </div>
+                  )}
+                </div>
+
+                <div className="form-group" style={{ marginBottom: 0 }}>
+                  <label htmlFor="return-note-input">
+                    Catatan Keadaan Barang (Pilihan)
+                  </label>
+                  <input
+                    id="return-note-input"
+                    type="text"
+                    className="input-field"
+                    placeholder="Contoh: Baik, Rosak 1 unit"
+                    value={returnNoteInput}
+                    onChange={(e) => setReturnNoteInput(e.target.value)}
+                  />
+                </div>
+
+                <div className="modal-footer">
+                  <button type="button" className="btn btn-secondary" onClick={() => setReturnModalTx(null)}>
+                    Batal
+                  </button>
+                  <button type="submit" className="btn">
+                    Sahkan Pemulangan
+                  </button>
+                </div>
+              </form>
+            </div>
+          </div>
+        );
+      })()}
 
       {/* Excel Import Modal */}
       {isImportModalOpen && (

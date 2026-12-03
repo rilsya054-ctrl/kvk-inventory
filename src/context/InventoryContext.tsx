@@ -57,7 +57,7 @@ interface InventoryContextType {
   requestBorrow: (itemId: string, quantity: number, purpose: string, tarikhJangkaPulang?: string, tarikhMahuPinjam?: string) => void;
   approveTransaction: (id: string) => void;
   rejectTransaction: (id: string) => void;
-  returnItems: (id: string) => void;
+  returnItems: (id: string, returnQty?: number, note?: string) => void;
   clearNotifications: () => void;
   transferStock: (sourceItemId: string, targetStore: string, quantity: number, catatan?: string) => void;
   requestTransfer: (sourceItemId: string, targetStore: string, quantity: number, catatan?: string) => void;
@@ -1235,7 +1235,7 @@ export const InventoryProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     );
   };
 
-  const returnItems = (id: string) => {
+  const returnItems = (id: string, returnQty?: number, note?: string) => {
     if (!user || (user.role !== 'Ketua Bengkel' && user.role !== 'PIC')) return;
     const transaction = transactions.find(t => t.id === id);
     if (!transaction || transaction.workshop !== user.workshop || transaction.status !== 'Diluluskan') return;
@@ -1243,28 +1243,25 @@ export const InventoryProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     const item = items.find(i => i.id === transaction.itemId);
     if (!item) return;
 
-    // Only Peralatan can be returned
-    if (item.kategori === 'habis_pakai') return;
+    const qtyToReturn =
+      returnQty !== undefined
+        ? Math.min(Math.max(1, Math.floor(returnQty)), transaction.quantity)
+        : transaction.quantity;
 
     // Restore stock quantity
     const updatedItem = {
       ...item,
-      quantity: item.quantity + transaction.quantity
+      quantity: item.quantity + qtyToReturn
     };
 
-    const dateReturned = new Date().toLocaleDateString('ms-MY') + ' ' + new Date().toLocaleTimeString('ms-MY', { hour: '2-digit', minute: '2-digit' });
+    const dateReturned =
+      new Date().toLocaleDateString('ms-MY') +
+      ' ' +
+      new Date().toLocaleTimeString('ms-MY', { hour: '2-digit', minute: '2-digit' });
+    const trimmedNote = (note || '').trim();
+    const isFullReturn = qtyToReturn >= transaction.quantity;
+
     setItems(prev => prev.map(i => (i.id === item.id ? updatedItem : i)));
-    setTransactions(prev =>
-      prev.map(t =>
-        t.id === id
-          ? {
-              ...t,
-              status: 'Telah Dipulangkan',
-              dateReturned
-            }
-          : t
-      )
-    );
     if (isSupabaseConfigured) {
       supabase
         .from('kv_inventory_items')
@@ -1277,25 +1274,107 @@ export const InventoryProvider: React.FC<{ children: React.ReactNode }> = ({ chi
             syncAllFromSupabase();
           }
         });
-      supabase
-        .from('kv_transactions')
-        .update({ status: 'Telah Dipulangkan', date_returned: dateReturned })
-        .eq('id', id)
-        .eq('workshop', user.workshop)
-        .then(({ error }) => {
-          if (error) {
-            console.error('[Supabase] Transaction return error:', error.message);
-            syncAllFromSupabase();
-          }
-        });
     }
 
-    addNotification(
-      `[PEMULANGAN] Peralatan "${transaction.itemName}" (${transaction.quantity} ${item.unit}) dipulangkan oleh ${transaction.borrowerName}.`,
-      'pulang',
-      transaction.store,
-      transaction.workshop
-    );
+    if (isFullReturn) {
+      const updatedPurpose = trimmedNote
+        ? `${transaction.purpose ? `${transaction.purpose} | ` : ''}Catatan Pulangan: ${trimmedNote}`
+        : transaction.purpose;
+
+      setTransactions(prev =>
+        prev.map(t =>
+          t.id === id
+            ? {
+                ...t,
+                status: 'Telah Dipulangkan',
+                dateReturned,
+                purpose: updatedPurpose
+              }
+            : t
+        )
+      );
+
+      if (isSupabaseConfigured) {
+        supabase
+          .from('kv_transactions')
+          .update({
+            status: 'Telah Dipulangkan',
+            date_returned: dateReturned,
+            purpose: updatedPurpose
+          })
+          .eq('id', id)
+          .eq('workshop', user.workshop)
+          .then(({ error }) => {
+            if (error) {
+              console.error('[Supabase] Transaction return error:', error.message);
+              syncAllFromSupabase();
+            }
+          });
+      }
+
+      addNotification(
+        `[PEMULANGAN] Peralatan "${transaction.itemName}" (${qtyToReturn} ${item.unit}) dipulangkan oleh ${transaction.borrowerName}.${trimmedNote ? ` Catatan: ${trimmedNote}` : ''}`,
+        'pulang',
+        transaction.store,
+        transaction.workshop
+      );
+    } else {
+      const remainingQty = transaction.quantity - qtyToReturn;
+      const partialPurpose = `${transaction.purpose ? `${transaction.purpose} | ` : ''}Pulangan Separa (${qtyToReturn}/${transaction.quantity} ${item.unit})${trimmedNote ? ` — Catatan: ${trimmedNote}` : ''}`;
+
+      const returnedRecord: Transaction = {
+        id: crypto.randomUUID(),
+        itemId: transaction.itemId,
+        itemName: transaction.itemName,
+        store: transaction.store,
+        workshop: transaction.workshop,
+        borrowerName: transaction.borrowerName,
+        borrowerRole: transaction.borrowerRole,
+        quantity: qtyToReturn,
+        purpose: partialPurpose,
+        dateBorrowed: transaction.dateBorrowed,
+        dateReturned,
+        tarikhJangkaPulang: transaction.tarikhJangkaPulang,
+        tarikhMahuPinjam: transaction.tarikhMahuPinjam,
+        status: 'Telah Dipulangkan',
+        kategori: transaction.kategori
+      };
+
+      setTransactions(prev => [
+        returnedRecord,
+        ...prev.map(t => (t.id === id ? { ...t, quantity: remainingQty } : t))
+      ]);
+
+      if (isSupabaseConfigured) {
+        supabase
+          .from('kv_transactions')
+          .update({ quantity: remainingQty })
+          .eq('id', id)
+          .eq('workshop', user.workshop)
+          .then(({ error }) => {
+            if (error) {
+              console.error('[Supabase] Transaction partial return update error:', error.message);
+              syncAllFromSupabase();
+            }
+          });
+        supabase
+          .from('kv_transactions')
+          .insert(mapTransactionToDb(returnedRecord))
+          .then(({ error }) => {
+            if (error) {
+              console.error('[Supabase] Transaction partial return insert error:', error.message);
+              syncAllFromSupabase();
+            }
+          });
+      }
+
+      addNotification(
+        `[PEMULANGAN SEPARA] ${qtyToReturn} ${item.unit} "${transaction.itemName}" dipulangkan oleh ${transaction.borrowerName}. Baki belum pulang: ${remainingQty} ${item.unit}.${trimmedNote ? ` Catatan: ${trimmedNote}` : ''}`,
+        'pulang',
+        transaction.store,
+        transaction.workshop
+      );
+    }
   };
 
   const clearNotifications = () => {
