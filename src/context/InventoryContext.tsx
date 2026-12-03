@@ -1240,19 +1240,21 @@ export const InventoryProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     const transaction = transactions.find(t => t.id === id);
     if (!transaction || transaction.workshop !== user.workshop || transaction.status !== 'Diluluskan') return;
 
-    const item = items.find(i => i.id === transaction.itemId);
-    if (!item) return;
+    const item =
+      items.find(i => i.id === transaction.itemId) ||
+      items.find(
+        i =>
+          i.workshop === transaction.workshop &&
+          i.store === transaction.store &&
+          i.name.trim().toLowerCase() === transaction.itemName.trim().toLowerCase()
+      );
 
     const qtyToReturn =
       returnQty !== undefined
         ? Math.min(Math.max(1, Math.floor(returnQty)), transaction.quantity)
         : transaction.quantity;
 
-    // Restore stock quantity
-    const updatedItem = {
-      ...item,
-      quantity: item.quantity + qtyToReturn
-    };
+    const unitLabel = item?.unit || 'unit';
 
     const dateReturned =
       new Date().toLocaleDateString('ms-MY') +
@@ -1261,19 +1263,27 @@ export const InventoryProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     const trimmedNote = (note || '').trim();
     const isFullReturn = qtyToReturn >= transaction.quantity;
 
-    setItems(prev => prev.map(i => (i.id === item.id ? updatedItem : i)));
-    if (isSupabaseConfigured) {
-      supabase
-        .from('kv_inventory_items')
-        .update({ quantity: updatedItem.quantity })
-        .eq('id', item.id)
-        .eq('workshop', user.workshop)
-        .then(({ error }) => {
-          if (error) {
-            console.error('[Supabase] Item return quantity error:', error.message);
-            syncAllFromSupabase();
-          }
-        });
+    // Restore stock quantity only if matching inventory item still exists
+    if (item) {
+      const updatedItem = {
+        ...item,
+        quantity: item.quantity + qtyToReturn
+      };
+
+      setItems(prev => prev.map(i => (i.id === item.id ? updatedItem : i)));
+      if (isSupabaseConfigured) {
+        supabase
+          .from('kv_inventory_items')
+          .update({ quantity: updatedItem.quantity })
+          .eq('id', item.id)
+          .eq('workshop', user.workshop)
+          .then(({ error }) => {
+            if (error) {
+              console.error('[Supabase] Item return quantity error:', error.message);
+              syncAllFromSupabase();
+            }
+          });
+      }
     }
 
     if (isFullReturn) {
@@ -1313,14 +1323,14 @@ export const InventoryProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       }
 
       addNotification(
-        `[PEMULANGAN] Peralatan "${transaction.itemName}" (${qtyToReturn} ${item.unit}) dipulangkan oleh ${transaction.borrowerName}.${trimmedNote ? ` Catatan: ${trimmedNote}` : ''}`,
+        `[PEMULANGAN] Peralatan "${transaction.itemName}" (${qtyToReturn} ${unitLabel}) dipulangkan oleh ${transaction.borrowerName}.${trimmedNote ? ` Catatan: ${trimmedNote}` : ''}`,
         'pulang',
         transaction.store,
         transaction.workshop
       );
     } else {
       const remainingQty = transaction.quantity - qtyToReturn;
-      const partialPurpose = `${transaction.purpose ? `${transaction.purpose} | ` : ''}Pulangan Separa (${qtyToReturn}/${transaction.quantity} ${item.unit})${trimmedNote ? ` — Catatan: ${trimmedNote}` : ''}`;
+      const partialPurpose = `${transaction.purpose ? `${transaction.purpose} | ` : ''}Pulangan Separa (${qtyToReturn}/${transaction.quantity} ${unitLabel})${trimmedNote ? ` — Catatan: ${trimmedNote}` : ''}`;
 
       const returnedRecord: Transaction = {
         id: crypto.randomUUID(),
@@ -1369,7 +1379,7 @@ export const InventoryProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       }
 
       addNotification(
-        `[PEMULANGAN SEPARA] ${qtyToReturn} ${item.unit} "${transaction.itemName}" dipulangkan oleh ${transaction.borrowerName}. Baki belum pulang: ${remainingQty} ${item.unit}.${trimmedNote ? ` Catatan: ${trimmedNote}` : ''}`,
+        `[PEMULANGAN SEPARA] ${qtyToReturn} ${unitLabel} "${transaction.itemName}" dipulangkan oleh ${transaction.borrowerName}. Baki belum pulang: ${remainingQty} ${unitLabel}.${trimmedNote ? ` Catatan: ${trimmedNote}` : ''}`,
         'pulang',
         transaction.store,
         transaction.workshop
