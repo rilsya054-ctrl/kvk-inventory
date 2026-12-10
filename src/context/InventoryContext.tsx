@@ -1391,9 +1391,12 @@ export const InventoryProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       }
     }
 
+    const isEnLang = typeof window !== 'undefined' && localStorage.getItem('kv_lang') === 'en';
+
     if (isFullReturn) {
+      const returnNotePrefix = isEnLang ? 'Return Note:' : 'Catatan Pulangan:';
       const updatedPurpose = trimmedNote
-        ? `${transaction.purpose ? `${transaction.purpose} | ` : ''}Catatan Pulangan: ${trimmedNote}`
+        ? `${transaction.purpose ? `${transaction.purpose} | ` : ''}${returnNotePrefix} ${trimmedNote}`
         : transaction.purpose;
 
       setTransactions(prev =>
@@ -1435,7 +1438,9 @@ export const InventoryProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       );
     } else {
       const remainingQty = transaction.quantity - qtyToReturn;
-      const partialPurpose = `${transaction.purpose ? `${transaction.purpose} | ` : ''}Pulangan Separa (${qtyToReturn}/${transaction.quantity} ${unitLabel})${trimmedNote ? ` — Catatan: ${trimmedNote}` : ''}`;
+      const partialLabel = isEnLang ? 'Partial Return' : 'Pulangan Separa';
+      const noteLabel = isEnLang ? 'Note:' : 'Catatan:';
+      const partialPurpose = `${transaction.purpose ? `${transaction.purpose} | ` : ''}${partialLabel} (${qtyToReturn}/${transaction.quantity} ${unitLabel})${trimmedNote ? ` — ${noteLabel} ${trimmedNote}` : ''}`;
 
       const returnedRecord: Transaction = {
         id: crypto.randomUUID(),

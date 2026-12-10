@@ -33,6 +33,22 @@ export const formatDisplayTimestamp = (lang: Language, ts: string): string => {
     .replace(/\bPG\b/gi, 'AM');
 };
 
+export const formatTransactionNote = (lang: Language, note: string): string => {
+  if (!note) return note;
+  if (lang === 'en') {
+    return note
+      .replace(/\bCatatan Pulangan:/g, 'Return Note:')
+      .replace(/\bPulangan Separa\b/g, 'Partial Return')
+      .replace(/—\s*Catatan:/g, '— Note:')
+      .replace(/\bCatatan:/g, 'Note:');
+  }
+  return note
+    .replace(/\bReturn Note:/g, 'Catatan Pulangan:')
+    .replace(/\bPartial Return\b/g, 'Pulangan Separa')
+    .replace(/—\s*Note:/g, '— Catatan:')
+    .replace(/\bNote:/g, 'Catatan:');
+};
+
 export const translateWorkshop = (lang: Language, workshop: string): string => {
   if (lang === 'ms') return workshop;
   switch (workshop) {

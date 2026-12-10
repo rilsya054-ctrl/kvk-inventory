@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useInventory } from '../context/InventoryContext';
 import { useLanguage } from '../context/LanguageContext';
-import { translateRole, translateNotificationMessage, translateStoreName, translateWorkshop, formatDisplayTimestamp } from '../utils/i18n';
+import { translateRole, translateNotificationMessage, translateStoreName, translateWorkshop, formatDisplayTimestamp, formatTransactionNote } from '../utils/i18n';
 import { LanguageToggle } from './LanguageToggle';
 import type { InventoryItem, Transaction, UserAccount } from '../types';
 import { STOR_INDUK } from '../types';
@@ -2565,7 +2565,7 @@ export const DashboardPage: React.FC = () => {
                 gap: '0.75rem',
               }}>
                 <div style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>
-                  Menunjukkan <strong style={{ color: '#e2e8f0' }}>{startIdx}</strong> - <strong style={{ color: '#e2e8f0' }}>{endIdx}</strong> daripada <strong style={{ color: '#e2e8f0' }}>{totalItems}</strong> rekod
+                  {lang === 'en' ? 'Showing' : 'Menunjukkan'} <strong style={{ color: '#e2e8f0' }}>{startIdx}</strong> - <strong style={{ color: '#e2e8f0' }}>{endIdx}</strong> {lang === 'en' ? 'of' : 'daripada'} <strong style={{ color: '#e2e8f0' }}>{totalItems}</strong> {lang === 'en' ? 'records' : 'rekod'}
                 </div>
 
                 <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
@@ -2583,7 +2583,7 @@ export const DashboardPage: React.FC = () => {
                       transition: 'all 0.15s ease',
                     }}
                   >
-                    ← Sebelumnya
+                    {lang === 'en' ? '← Previous' : '← Sebelumnya'}
                   </button>
 
                   {getPageNumbers().map((p, idx) => {
@@ -2632,7 +2632,7 @@ export const DashboardPage: React.FC = () => {
                       transition: 'all 0.15s ease',
                     }}
                   >
-                    Seterusnya →
+                    {lang === 'en' ? 'Next →' : 'Seterusnya →'}
                   </button>
                 </div>
               </div>
@@ -2940,7 +2940,7 @@ export const DashboardPage: React.FC = () => {
                                     <div style={{ fontSize: '0.73rem', color: 'var(--text-secondary)' }}>{translateRole(lang, tx.borrowerRole)}</div>
                                     {tx.purpose && (
                                       <div style={{ fontSize: '0.73rem', color: 'var(--text-muted)', fontStyle: 'italic', marginTop: '0.15rem' }}>
-                                        {t('hist_note_prefix')} &ldquo;{tx.purpose}&rdquo;
+                                        {t('hist_note_prefix')} &ldquo;{formatTransactionNote(lang, tx.purpose)}&rdquo;
                                       </div>
                                     )}
                                   </td>
