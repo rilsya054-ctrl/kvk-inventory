@@ -1,11 +1,12 @@
 import React from 'react';
 import { useInventory } from '../context/InventoryContext';
 import { useLanguage } from '../context/LanguageContext';
+import { translateRole } from '../utils/i18n';
 import { LanguageToggle } from './LanguageToggle';
 import { WORKSHOP_STORES } from '../types';
 
 export const StoreSelectPage: React.FC = () => {
-  const { t } = useLanguage();
+  const { t, lang } = useLanguage();
   const { user, selectStore, logout, theme, toggleTheme } = useInventory();
 
   if (!user) return null;
@@ -32,6 +33,21 @@ export const StoreSelectPage: React.FC = () => {
 
   const getStoreDescription = (storeName: string) => {
     const name = storeName.toLowerCase();
+    if (lang === 'en') {
+      if (name.includes('fail') || name.includes('dokumen')) return 'Storage for written records, financial reports, and archive documents.';
+      if (name.includes('komputer') || name.includes('laptop')) return 'IT equipment, teaching laptops, projectors, and electronic gadgets.';
+      if (name.includes('buku')) return 'Academic textbooks, main student references, and learning modules.';
+      if (name.includes('pengesan')) return 'HVAC diagnostic tools, gas leak detectors, and precision instruments.';
+      if (name.includes('kompresor')) return 'Heavy air compressor tools, copper tubing, and pipe cutting sets.';
+      if (name.includes('pendingin')) return 'Refrigerant chemicals, R32/R410A gas, and storage cylinders.';
+      if (name.includes('enjin')) return 'Training engine models, manual/auto gearboxes, and transmission components.';
+      if (name.includes('tayar')) return 'Training vehicle tire sets, wheel balancers, and alignment tools.';
+      if (name.includes('mekanikal') || name.includes('alatan')) return 'Socket sets, box spanners, screwdrivers, and bench vises.';
+      if (name.includes('tulis')) return 'Office supplies, A4 paper, white ring files, and printer ink supplies.';
+      if (name.includes('ppu')) return 'Storage room for air-conditioning components, hand tools, and RAC equipment.';
+      if (name.includes('ppn') || name.includes('aras')) return 'Office equipment, laptops, management files, and business records.';
+      return 'General store equipment and inventory management.';
+    }
     if (name.includes('fail') || name.includes('dokumen')) return 'Penyimpanan rekod bertulis, laporan kewangan, dan dokumen arkib.';
     if (name.includes('komputer') || name.includes('laptop')) return 'Peralatan IT, komputer riba pengajaran, projektor, dan gajet elektronik.';
     if (name.includes('buku')) return 'Buku teks akademik, rujukan utama pelajar, dan modul pembelajaran.';
@@ -68,7 +84,7 @@ export const StoreSelectPage: React.FC = () => {
           <span className="workshop-badge">{user.workshop}</span>
           <h2 style={{ marginTop: '1rem' }}>{t('store_select_title')}</h2>
           <p style={{ color: 'var(--text-secondary)' }}>
-            {t('store_select_welcome', { name: user.name, role: user.role })}
+            {t('store_select_welcome', { name: user.name, role: translateRole(lang, user.role) })}
           </p>
         </div>
 

@@ -1,11 +1,12 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { useInventory } from '../context/InventoryContext';
 import { useLanguage } from '../context/LanguageContext';
+import { translateRole, translateWorkshop } from '../utils/i18n';
 import { LanguageToggle } from './LanguageToggle';
 import type { UserRole, WorkshopType, UserAccount } from '../types';
 
 export const RegisterPage: React.FC = () => {
-  const { t } = useLanguage();
+  const { t, lang } = useLanguage();
   const {
     userAccounts,
     pendingGoogleUser,
@@ -628,7 +629,7 @@ export const RegisterPage: React.FC = () => {
               gap: '0.4rem'
             }}
           >
-            <span>🔑</span> Log Masuk
+            <span>🔑</span> {t('auth_tab_login')}
           </button>
 
           <button
@@ -778,7 +779,7 @@ export const RegisterPage: React.FC = () => {
                 }}>
                   {filteredUsers.length === 0 ? (
                     <div style={{ padding: '0.85rem 1rem', fontSize: '0.82rem', color: 'var(--text-muted)', textAlign: 'center' }}>
-                      Tiada nama ditemui untuk &quot;{searchName}&quot;. Sila daftar di tab sebelah.
+                      {t('auth_no_name_found', { query: searchName })}
                     </div>
                   ) : (
                     filteredUsers.map(userAcc => (
@@ -802,7 +803,7 @@ export const RegisterPage: React.FC = () => {
                             {userAcc.name}
                           </div>
                           <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>
-                            {userAcc.workshop}
+                            {translateWorkshop(lang, userAcc.workshop)}
                           </div>
                         </div>
                         <span style={{
@@ -813,7 +814,7 @@ export const RegisterPage: React.FC = () => {
                           background: userAcc.role === 'Ketua Bengkel' ? 'rgba(168, 85, 247, 0.2)' : userAcc.role === 'PIC' ? 'rgba(6, 182, 212, 0.2)' : 'rgba(148, 163, 184, 0.2)',
                           color: userAcc.role === 'Ketua Bengkel' ? '#c084fc' : userAcc.role === 'PIC' ? '#22d3ee' : '#94a3b8'
                         }}>
-                          {userAcc.role}
+                          {translateRole(lang, userAcc.role)}
                         </span>
                       </div>
                     ))
@@ -826,7 +827,7 @@ export const RegisterPage: React.FC = () => {
             <div className="form-group" style={{ width: '100%', boxSizing: 'border-box' }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.4rem' }}>
                 <label htmlFor="login-pin-input" style={{ fontWeight: 600, fontSize: '0.85rem', color: 'var(--text-secondary)' }}>
-                  Masukkan PIN 4-Digit
+                  {t('auth_pin_label')}
                 </label>
               </div>
               <input
@@ -865,7 +866,7 @@ export const RegisterPage: React.FC = () => {
                 boxShadow: '0 4px 15px rgba(79, 70, 229, 0.4)'
               }}
             >
-              Masuk Sistem <span>➔</span>
+              {t('auth_login_btn')} <span>➔</span>
             </button>
             {renderGoogleDividerAndButton('google-login-btn')}
           </form>
@@ -912,13 +913,13 @@ export const RegisterPage: React.FC = () => {
             {/* Nama Penuh */}
             <div className="form-group">
               <label htmlFor="reg-name-input" style={{ display: 'block', marginBottom: '0.4rem', fontWeight: 600, fontSize: '0.85rem', color: 'var(--text-secondary)' }}>
-                Nama Penuh *
+                {t('auth_reg_name_label')}
               </label>
               <input
                 id="reg-name-input"
                 type="text"
                 className="input-field"
-                placeholder="Contoh: Encik Ahmad Zaki"
+                placeholder={t('auth_reg_name_placeholder')}
                 value={regName}
                 onChange={(e) => setRegName(e.target.value)}
                 required
@@ -928,7 +929,7 @@ export const RegisterPage: React.FC = () => {
             {/* Peranan (Role) */}
             <div className="form-group">
               <label htmlFor="reg-role-select" style={{ display: 'block', marginBottom: '0.4rem', fontWeight: 600, fontSize: '0.85rem', color: 'var(--text-secondary)' }}>
-                Peranan (Role) *
+                {t('auth_reg_role_label')}
               </label>
               <select
                 id="reg-role-select"
@@ -936,16 +937,16 @@ export const RegisterPage: React.FC = () => {
                 value={regRole}
                 onChange={(e) => setRegRole(e.target.value as UserRole)}
               >
-                <option value="Pensyarah">Pensyarah (Peminjam sahaja)</option>
-                <option value="PIC">PIC Stor (Urus stor sendiri)</option>
-                <option value="Ketua Bengkel">Ketua Bengkel (Urus & Lulus Pinjaman)</option>
+                <option value="Pensyarah">{t('auth_role_lecturer_opt')}</option>
+                <option value="PIC">{t('auth_role_pic_opt')}</option>
+                <option value="Ketua Bengkel">{t('auth_role_admin_opt')}</option>
               </select>
             </div>
 
             {/* Bengkel */}
             <div className="form-group">
               <label htmlFor="reg-workshop-select" style={{ display: 'block', marginBottom: '0.4rem', fontWeight: 600, fontSize: '0.85rem', color: 'var(--text-secondary)' }}>
-                Bengkel *
+                {t('auth_reg_workshop_label')}
               </label>
               <select
                 id="reg-workshop-select"
@@ -953,31 +954,31 @@ export const RegisterPage: React.FC = () => {
                 value={regWorkshop}
                 onChange={(e) => setRegWorkshop(e.target.value as WorkshopType)}
               >
-                <option value="Perakaunan">Perakaunan</option>
-                <option value="Teknologi Penyejukan dan Penyamanan Udara">Teknologi Penyejukan dan Penyamanan Udara (TPPU)</option>
-                <option value="Teknologi Automotif">Teknologi Automotif</option>
-                <option value="Pengurusan Perniagaan">Pengurusan Perniagaan</option>
+                <option value="Perakaunan">{translateWorkshop(lang, 'Perakaunan')}</option>
+                <option value="Teknologi Penyejukan dan Penyamanan Udara">{translateWorkshop(lang, 'Teknologi Penyejukan dan Penyamanan Udara')}</option>
+                <option value="Teknologi Automotif">{translateWorkshop(lang, 'Teknologi Automotif')}</option>
+                <option value="Pengurusan Perniagaan">{translateWorkshop(lang, 'Pengurusan Perniagaan')}</option>
               </select>
             </div>
 
             {/* Cipta PIN 4-Digit Peribadi */}
             <div className="form-group">
               <label htmlFor="reg-pin-input" style={{ display: 'block', marginBottom: '0.4rem', fontWeight: 600, fontSize: '0.85rem', color: 'var(--text-secondary)' }}>
-                Cipta PIN 4-Digit Peribadi *
+                {t('auth_reg_pin_label')}
               </label>
               <input
                 id="reg-pin-input"
                 type="password"
                 maxLength={4}
                 className="input-field"
-                placeholder="Contoh: 5678"
+                placeholder={t('auth_reg_pin_placeholder')}
                 value={regPin}
                 onChange={(e) => setRegPin(e.target.value.replace(/\D/g, ''))}
                 required
                 style={{ fontSize: '1.1rem', letterSpacing: '0.3em', textAlign: 'center' }}
               />
               <span style={{ fontSize: '0.72rem', color: 'var(--text-muted)', marginTop: '0.2rem', display: 'block' }}>
-                PIN ini akan digunakan semasa anda log masuk ke sistem.
+                {t('auth_reg_pin_help')}
               </span>
             </div>
 
@@ -990,7 +991,7 @@ export const RegisterPage: React.FC = () => {
                 borderRadius: '8px'
               }}>
                 <label htmlFor="reg-passcode-input" style={{ display: 'block', marginBottom: '0.35rem', fontWeight: 700, fontSize: '0.82rem', color: '#fbbf24' }}>
-                  🔒 Kunci Pengesahan Bengkel (Master Passcode) *
+                  {t('auth_passcode_label')}
                 </label>
                 <input
                   id="reg-passcode-input"
@@ -1021,7 +1022,7 @@ export const RegisterPage: React.FC = () => {
                 boxShadow: '0 4px 15px rgba(6, 182, 212, 0.35)'
               }}
             >
-              Daftar & Terus Masuk <span>➔</span>
+              {t('auth_register_btn')} <span>➔</span>
             </button>
             {renderGoogleDividerAndButton('google-register-btn')}
           </form>

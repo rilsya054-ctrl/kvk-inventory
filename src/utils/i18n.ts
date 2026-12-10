@@ -1,5 +1,81 @@
 export type Language = 'ms' | 'en';
 
+export const translateRole = (lang: Language, role: string): string => {
+  if (lang === 'ms') {
+    if (role === 'PIC') return 'PIC Stor';
+    return role;
+  }
+  switch (role) {
+    case 'Ketua Bengkel':
+      return 'Head of Workshop';
+    case 'PIC':
+    case 'PIC Stor':
+      return 'Store PIC';
+    case 'Pensyarah':
+      return 'Lecturer';
+    default:
+      return role;
+  }
+};
+
+export const translateWorkshop = (lang: Language, workshop: string): string => {
+  if (lang === 'ms') return workshop;
+  switch (workshop) {
+    case 'Perakaunan':
+      return 'Accounting';
+    case 'Teknologi Penyejukan dan Penyamanan Udara':
+      return 'Refrigeration & Air-Conditioning Technology (TPPU)';
+    case 'Teknologi Automotif':
+      return 'Automotive Technology';
+    case 'Pengurusan Perniagaan':
+      return 'Business Management';
+    default:
+      return workshop;
+  }
+};
+
+export const translateNotificationMessage = (lang: Language, message: string): string => {
+  if (lang === 'ms') return message;
+
+  let out = message
+    .replace(/^\[BARANG BARU\]/, '[NEW ITEM]')
+    .replace(/^\[STOK RENDAH\]/, '[LOW STOCK]')
+    .replace(/^\[PINJAMAN\]/, '[BORROW]')
+    .replace(/^\[PENGAMBILAN\]/, '[ISSUE]')
+    .replace(/^\[DILULUSKAN\]/, '[APPROVED]')
+    .replace(/^\[DIAMBIL\]/, '[ISSUED]')
+    .replace(/^\[DITOLAK\]/, '[REJECTED]')
+    .replace(/^\[PEMULANGAN\]/, '[RETURNED]')
+    .replace(/^\[PADAM\]/, '[DELETED]')
+    .replace(/^\[KEMASKINI\]/, '[UPDATED]')
+    .replace(/^\[PINDAH STOK\]/, '[STOCK TRANSFER]')
+    .replace(/^\[PERMOHONAN PINDAH\]/, '[TRANSFER REQUEST]')
+    .replace(/^\[PINDAH DILULUSKAN\]/, '[TRANSFER APPROVED]')
+    .replace(/^\[PINDAH DITOLAK\]/, '[TRANSFER REJECTED]');
+
+  out = out
+    .replace('Amaran! Stok "', 'Warning! Stock for "')
+    .replace('" tinggal ', '" has only ')
+    .replace(' (Stok minima: ', ' left (Minimum stock: ')
+    .replace(' telah diluluskan oleh Ketua Bengkel.', ' has been approved by Head of Workshop.')
+    .replace(' ditolak oleh Ketua Bengkel.', ' was rejected by Head of Workshop.')
+    .replace(' sedang menunggu kelulusan Ketua Bengkel.', ' is awaiting Head of Workshop approval.')
+    .replace('Permohonan pinjam "', 'Borrow request for "')
+    .replace('Permohonan ambil "', 'Issuance request for "')
+    .replace('Permohonan "', 'Request for "')
+    .replace('" oleh ', '" by ')
+    .replace(' menambah ', ' added ')
+    .replace(' (Kuantiti: ', ' (Quantity: ')
+    .replace(' ke dalam ', ' into ')
+    .replace(' memadam barang "', ' deleted item "')
+    .replace(' daripada ', ' from ')
+    .replace('Peralatan "', 'Equipment "')
+    .replace(' dipulangkan oleh ', ' was returned by ')
+    .replace(' Catatan: ', ' Note: ');
+
+  return out;
+};
+
 export const translations = {
   ms: {
     // App & Auth
@@ -12,11 +88,22 @@ export const translations = {
     auth_google_verified: 'Akaun Google Disahkan',
     auth_name_label: 'Nama Pengguna / Pensyarah',
     auth_name_placeholder: 'Taip nama anda untuk carian pantas...',
-    auth_pin_label: 'PIN Keselamatan (4-Digit)',
-    auth_login_btn: 'Log Masuk',
-    auth_register_btn: 'Daftar Akaun',
+    auth_no_name_found: 'Tiada nama ditemui untuk "{query}". Sila daftar di tab sebelah.',
+    auth_pin_label: 'Masukkan PIN 4-Digit',
+    auth_login_btn: 'Masuk Sistem',
+    auth_reg_name_label: 'Nama Penuh *',
+    auth_reg_name_placeholder: 'Contoh: Encik Ahmad Zaki',
+    auth_reg_role_label: 'Peranan (Role) *',
+    auth_role_lecturer_opt: 'Pensyarah (Peminjam sahaja)',
+    auth_role_pic_opt: 'PIC Stor (Urus stor sendiri)',
+    auth_role_admin_opt: 'Ketua Bengkel (Urus & Lulus Pinjaman)',
+    auth_reg_workshop_label: 'Bengkel *',
+    auth_reg_pin_label: 'Cipta PIN 4-Digit Peribadi *',
+    auth_reg_pin_placeholder: 'Contoh: 5678',
+    auth_reg_pin_help: 'PIN ini akan digunakan semasa anda log masuk ke sistem.',
+    auth_register_btn: 'Daftar & Terus Masuk',
     auth_submitting: 'Memproses...',
-    auth_passcode_label: 'Kunci Pengesahan Bengkel',
+    auth_passcode_label: '🔒 Kunci Pengesahan Bengkel (Master Passcode) *',
     auth_passcode_placeholder: 'Masukkan kunci pengesahan bengkel',
     auth_passcode_help: 'Diperlukan untuk mendaftar peranan pengurusan stor.',
 
@@ -48,6 +135,12 @@ export const translations = {
     header_members: 'Pengurusan Ahli Bengkel',
     header_settings: 'Tetapan Sistem & Profil',
 
+    // Quick Actions
+    qa_title: 'Tindakan Pantas',
+    qa_subtitle: 'Akses segera ke fungsi utama operasi stor',
+    qa_quick_borrow: 'Pinjam / Ambil Pantas',
+    qa_add_stock: 'Tambah Stok Baru',
+
     // Stat Cards
     stat_item_types: 'Jenis Alatan / Barang',
     stat_item_subtext: '{count} unit baki stok',
@@ -77,6 +170,14 @@ export const translations = {
     dash_view_btn: '🔍 Lihat',
     dash_view_all_low: 'Lihat semua {count} barang stok rendah →',
     dash_active_loans_title: 'Pinjaman Aktif & Lewat',
+    dash_active_loans_count: '{count} pinjaman aktif',
+    dash_overdue_badge: '{count} LEWAT PULANG',
+    dash_no_active_loans: 'Tiada Pinjaman Aktif',
+    dash_no_active_loans_desc: 'Semua peralatan selamat berada di dalam stor ketika ini.',
+    dash_col_borrower: 'Peminjam',
+    dash_col_equipment: 'Peralatan',
+    dash_col_due: 'Target Pulang',
+    dash_qty_prefix: 'Kuantiti:',
     dash_view_all_loans: 'Lihat semua {count} rekod pinjaman →',
     dash_handover_counter: 'Serah di kaunter stor',
 
@@ -120,7 +221,10 @@ export const translations = {
     borrow_tab_pending: 'Permohonan Menunggu Kelulusan',
     borrow_active_total: 'Jumlah pinjaman aktif: {count} rekod',
     borrow_active_empty: 'Tiada peralatan yang sedang dipinjam ketika ini.',
+    borrow_approval_title: 'Pengesahan & Kelulusan Stor',
+    borrow_pending_action_count: 'Menunggu tindakan: {count} permohonan',
     borrow_pending_empty: 'Tiada Permohonan Menunggu Kelulusan',
+    borrow_pending_empty_desc: 'Semua permohonan telah diproses sepenuhnya.',
     borrow_your_pending: 'Permohonan Anda Menunggu Kelulusan',
     borrow_col_borrower: 'Peminjam',
     borrow_col_equipment: 'Nama Peralatan',
@@ -166,6 +270,12 @@ export const translations = {
     hist_status_approved: 'DILULUSKAN',
     hist_status_rejected: 'DITOLAK',
     audit_all: 'Semua',
+    audit_total_records: '{count} rekod keseluruhan',
+    audit_filtered_records: '{filtered} rekod ({filter}) · {total} rekod keseluruhan',
+    audit_badge_add: 'TAMBAH',
+    audit_badge_update: 'KEMASKINI',
+    audit_badge_delete: 'PADAM',
+    audit_badge_transfer: 'PINDAH',
     audit_empty_title: 'Tiada Log Audit',
     audit_empty_desc: 'Setiap tindakan Tambah, Edit, Padam dan Pindah akan direkodkan di sini secara automatik.',
     audit_th_time: 'Masa',
@@ -199,6 +309,14 @@ export const translations = {
     modal_cat_label: '2 · Kategori *',
     modal_manage_cat: '➕ Urus Kategori',
     modal_name_label: '3 · Nama Barang *',
+    modal_rack_label: '4 · Kedudukan Rak *',
+    modal_new_rack_option: '➕ Kedudukan Baru...',
+    modal_qty_start_label: '5 · Kuantiti Mula *',
+    modal_qty_current_label: '5 · Kuantiti Baki *',
+    modal_unit_label: '6 · Unit *',
+    modal_min_stock_label: '7 · Stok Minima *',
+    modal_original_label: 'Asal:',
+    modal_balance_label: 'Baki:',
     modal_borrow_switch: 'Pilih / Tukar Barang:',
     modal_selected_item: 'Item Dipilih:',
     modal_available_stock: 'Baki Stok Sedia Ada:',
@@ -231,8 +349,10 @@ export const translations = {
     notif_type_pulang: '↩ Pemulangan Selesai',
     notif_type_stok_rendah: '⚠️ Amaran Stok Rendah',
     delete_modal_title: 'Sahkan Pemadaman Barang',
+    delete_confirm_question: 'Adakah anda pasti mahu memadam {name} daripada {store}?',
+    delete_confirm_subtext: 'Baki semasa: {qty} {unit} · Tindakan ini direkodkan dalam log audit.',
     delete_reason_label: 'Sebab Pemadaman (Pilihan)',
-    delete_reason_placeholder: 'Contoh: Rosak teruk, dilupuskan, atau rekod pendua',
+    delete_reason_placeholder: 'Contoh: Rosak teruk, dilupuskan, atau rekod pendua...',
     return_modal_title: 'Pengesahan Pemulangan Barang',
 
     // Transfer & Excel Import Modals
@@ -241,6 +361,18 @@ export const translations = {
     transfer_tab_list: '📑 Senarai Permohonan',
     transfer_pic_note: 'Permohonan akan dihantar kepada Ketua Bengkel untuk kelulusan',
     transfer_admin_note: 'Pindahan akan dilaksanakan serta-merta',
+    transfer_item_heading: 'BARANG DIPINDAH',
+    transfer_balance_label: 'Baki:',
+    transfer_source_store_label: 'Stor Asal:',
+    transfer_target_label: '1 · STOR SASARAN (PENERIMA) *',
+    transfer_target_placeholder: '— Pilih stor penerima —',
+    transfer_no_other_stores: '⚠️ Tiada stor lain dalam bengkel ini.',
+    transfer_qty_label: '2 · KUANTITI DIPINDAH *',
+    transfer_qty_exceeds: '⚠️ Kuantiti melebihi baki semasa ({qty} {unit})',
+    transfer_remaining_label: 'Baki selepas pindah:',
+    transfer_notes_label: '3 · CATATAN / SEBAB PINDAHAN',
+    transfer_notes_placeholder: 'Nyatakan sebab pindahan (pilihan)...',
+    transfer_empty_list: 'Tiada permohonan pindahan dalam bengkel ini.',
     transfer_submit_pic: 'Hantar Permohonan Pindahan',
     transfer_submit_admin: 'Sahkan & Laksana Pindahan',
     import_title: 'Import Inventori dari Excel',
@@ -264,11 +396,22 @@ export const translations = {
     auth_google_verified: 'Google Account Verified',
     auth_name_label: 'User / Lecturer Name',
     auth_name_placeholder: 'Type your name for quick search...',
-    auth_pin_label: 'Security PIN (4-Digit)',
-    auth_login_btn: 'Log In',
-    auth_register_btn: 'Register Account',
+    auth_no_name_found: 'No name found for "{query}". Please register in the next tab.',
+    auth_pin_label: 'Enter 4-Digit PIN',
+    auth_login_btn: 'Sign In',
+    auth_reg_name_label: 'Full Name *',
+    auth_reg_name_placeholder: 'e.g. Ahmad Zaki',
+    auth_reg_role_label: 'Role *',
+    auth_role_lecturer_opt: 'Lecturer (Borrower only)',
+    auth_role_pic_opt: 'Store PIC (Manage own store)',
+    auth_role_admin_opt: 'Head of Workshop (Manage & Approve Loans)',
+    auth_reg_workshop_label: 'Workshop *',
+    auth_reg_pin_label: 'Create Personal 4-Digit PIN *',
+    auth_reg_pin_placeholder: 'e.g. 5678',
+    auth_reg_pin_help: 'This PIN will be used when you log into the system.',
+    auth_register_btn: 'Register & Sign In',
     auth_submitting: 'Processing...',
-    auth_passcode_label: 'Workshop Verification Key',
+    auth_passcode_label: '🔒 Workshop Verification Key (Master Passcode) *',
     auth_passcode_placeholder: 'Enter workshop verification key',
     auth_passcode_help: 'Required to register a store management role.',
 
@@ -300,6 +443,12 @@ export const translations = {
     header_members: 'Workshop Members',
     header_settings: 'System & Profile Settings',
 
+    // Quick Actions
+    qa_title: 'Quick Actions',
+    qa_subtitle: 'Instant access to core store operations',
+    qa_quick_borrow: 'Quick Borrow / Issue',
+    qa_add_stock: 'Add New Stock',
+
     // Stat Cards
     stat_item_types: 'Item / Equipment Types',
     stat_item_subtext: '{count} units in stock',
@@ -329,6 +478,14 @@ export const translations = {
     dash_view_btn: '🔍 View',
     dash_view_all_low: 'View all {count} low stock items →',
     dash_active_loans_title: 'Active & Overdue Loans',
+    dash_active_loans_count: '{count} active loans',
+    dash_overdue_badge: '{count} OVERDUE',
+    dash_no_active_loans: 'No Active Loans',
+    dash_no_active_loans_desc: 'All equipment is currently safely inside the store.',
+    dash_col_borrower: 'Borrower',
+    dash_col_equipment: 'Equipment',
+    dash_col_due: 'Due Date',
+    dash_qty_prefix: 'Quantity:',
     dash_view_all_loans: 'View all {count} loan records →',
     dash_handover_counter: 'Return at store counter',
 
@@ -372,7 +529,10 @@ export const translations = {
     borrow_tab_pending: 'Pending Approval Requests',
     borrow_active_total: 'Total active loans: {count} records',
     borrow_active_empty: 'No equipment is currently borrowed.',
-    borrow_pending_empty: 'No Pending Approval Requests',
+    borrow_approval_title: 'Store Verification & Approval',
+    borrow_pending_action_count: 'Pending action: {count} requests',
+    borrow_pending_empty: 'No Requests Pending Approval',
+    borrow_pending_empty_desc: 'All requests have been fully processed.',
     borrow_your_pending: 'Your Requests Pending Approval',
     borrow_col_borrower: 'Borrower',
     borrow_col_equipment: 'Equipment Name',
@@ -418,6 +578,12 @@ export const translations = {
     hist_status_approved: 'APPROVED',
     hist_status_rejected: 'REJECTED',
     audit_all: 'All',
+    audit_total_records: '{count} total records',
+    audit_filtered_records: '{filtered} records ({filter}) · {total} total records',
+    audit_badge_add: 'ADD',
+    audit_badge_update: 'UPDATE',
+    audit_badge_delete: 'DELETE',
+    audit_badge_transfer: 'TRANSFER',
     audit_empty_title: 'No Audit Logs',
     audit_empty_desc: 'Every Add, Edit, Delete, and Transfer action is automatically recorded here.',
     audit_th_time: 'Time',
@@ -445,12 +611,20 @@ export const translations = {
     modal_edit_title: 'Update Item',
     modal_borrow_title: 'Equipment Borrow Form',
     modal_consumable_title: 'Consumable Request Form',
-    modal_type_label: '1 · Item Type *',
-    modal_type_eq_sub: 'Returnable',
-    modal_type_con_sub: 'Consumable',
-    modal_cat_label: '2 · Category *',
+    modal_type_label: '1 · ITEM TYPE *',
+    modal_type_eq_sub: 'Borrowable',
+    modal_type_con_sub: 'Single-Use',
+    modal_cat_label: '2 · CATEGORY *',
     modal_manage_cat: '➕ Manage Categories',
-    modal_name_label: '3 · Item Name *',
+    modal_name_label: '3 · ITEM NAME *',
+    modal_rack_label: '4 · RACK LOCATION *',
+    modal_new_rack_option: '➕ New Location...',
+    modal_qty_start_label: '5 · INITIAL QUANTITY *',
+    modal_qty_current_label: '5 · CURRENT QUANTITY *',
+    modal_unit_label: '6 · UNIT *',
+    modal_min_stock_label: '7 · MINIMUM STOCK *',
+    modal_original_label: 'Original:',
+    modal_balance_label: 'Balance:',
     modal_borrow_switch: 'Select / Switch Item:',
     modal_selected_item: 'Selected Item:',
     modal_available_stock: 'Available Stock:',
@@ -483,8 +657,10 @@ export const translations = {
     notif_type_pulang: '↩ Return Completed',
     notif_type_stok_rendah: '⚠️ Low Stock Warning',
     delete_modal_title: 'Confirm Item Deletion',
+    delete_confirm_question: 'Are you sure you want to delete {name} from {store}?',
+    delete_confirm_subtext: 'Current balance: {qty} {unit} · This action is recorded in the audit log.',
     delete_reason_label: 'Deletion Reason (Optional)',
-    delete_reason_placeholder: 'e.g. Damaged beyond repair, disposed, or duplicate record',
+    delete_reason_placeholder: 'e.g. Severely damaged, disposed, or duplicate record...',
     return_modal_title: 'Confirm Item Return',
 
     // Transfer & Excel Import Modals
@@ -493,6 +669,18 @@ export const translations = {
     transfer_tab_list: '📑 Request List',
     transfer_pic_note: 'Request will be sent to the Head of Workshop for approval',
     transfer_admin_note: 'Transfer will be executed immediately',
+    transfer_item_heading: 'ITEM TO TRANSFER',
+    transfer_balance_label: 'Balance:',
+    transfer_source_store_label: 'Source Store:',
+    transfer_target_label: '1 · TARGET STORE (RECIPIENT) *',
+    transfer_target_placeholder: '— Select recipient store —',
+    transfer_no_other_stores: '⚠️ No other stores in this workshop.',
+    transfer_qty_label: '2 · QUANTITY TO TRANSFER *',
+    transfer_qty_exceeds: '⚠️ Quantity exceeds current balance ({qty} {unit})',
+    transfer_remaining_label: 'Remaining balance after transfer:',
+    transfer_notes_label: '3 · NOTES / TRANSFER REASON',
+    transfer_notes_placeholder: 'Specify transfer reason (optional)...',
+    transfer_empty_list: 'No transfer requests in this workshop.',
     transfer_submit_pic: 'Submit Transfer Request',
     transfer_submit_admin: 'Confirm & Execute Transfer',
     import_title: 'Bulk Import Items from Excel',

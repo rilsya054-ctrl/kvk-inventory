@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useInventory } from '../context/InventoryContext';
 import { useLanguage } from '../context/LanguageContext';
+import { translateRole } from '../utils/i18n';
 import type { InventoryItem, PendingTransfer } from '../types';
 import { WORKSHOP_STORES } from '../types';
 
@@ -68,7 +69,7 @@ interface TransferModalProps {
 
 // ── Component ─────────────────────────────────────────────────────────────────
 const TransferModal: React.FC<TransferModalProps> = ({ isOpen, onClose, item = null, initialTab = 'borang' }) => {
-  const { t } = useLanguage();
+  const { t, lang } = useLanguage();
   const { user, transferStock, requestTransfer, approveTransfer, rejectTransfer, pendingTransfers } = useInventory();
 
   const [targetStore, setTargetStore] = useState('');
@@ -209,7 +210,7 @@ const TransferModal: React.FC<TransferModalProps> = ({ isOpen, onClose, item = n
               borderRadius: '999px', padding: '0.2rem 0.6rem',
               fontSize: '0.68rem', fontWeight: 700,
             }}>
-              {user.role} — {user.name}
+              {translateRole(lang, user.role)} — {user.name}
             </span>
             {isPIC && (
               <span style={{ fontSize: '0.68rem', color: '#94a3b8' }}>
@@ -313,7 +314,7 @@ const TransferModal: React.FC<TransferModalProps> = ({ isOpen, onClose, item = n
                   borderRadius: '0.75rem', padding: '0.9rem 1rem', marginBottom: '1.25rem',
                 }}>
                   <p style={{ margin: '0 0 0.25rem', fontSize: '0.68rem', color: '#64748b', fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.05em' }}>
-                    Barang Dipindah
+                    {t('transfer_item_heading')}
                   </p>
                   <p style={{ margin: '0 0 0.15rem', fontSize: '0.95rem', fontWeight: 700, color: '#f1f5f9' }}>
                     {item.name}
@@ -321,22 +322,22 @@ const TransferModal: React.FC<TransferModalProps> = ({ isOpen, onClose, item = n
                   <div style={{ display: 'flex', gap: '0.75rem', flexWrap: 'wrap', marginTop: '0.4rem' }}>
                     <span style={{ fontSize: '0.72rem', color: '#94a3b8' }}>SKU: <strong style={{ color: '#cbd5e1' }}>{item.sku}</strong></span>
                     <span style={{ fontSize: '0.72rem', color: '#94a3b8' }}>
-                      Baki: <strong style={{ color: item.quantity <= item.stokMinima ? '#f87171' : '#34d399' }}>
+                      {t('transfer_balance_label')} <strong style={{ color: item.quantity <= item.stokMinima ? '#f87171' : '#34d399' }}>
                         {item.quantity} {item.unit}
                       </strong>
                     </span>
-                    <span style={{ fontSize: '0.72rem', color: '#94a3b8' }}>Stor Asal: <strong style={{ color: '#cbd5e1' }}>{item.store}</strong></span>
+                    <span style={{ fontSize: '0.72rem', color: '#94a3b8' }}>{t('transfer_source_store_label')} <strong style={{ color: '#cbd5e1' }}>{item.store}</strong></span>
                   </div>
                 </div>
 
                 {/* 1. Stor Sasaran */}
                 <div style={{ marginBottom: '1rem' }}>
                   <label style={{ display: 'block', fontSize: '0.72rem', fontWeight: 700, color: '#94a3b8', marginBottom: '0.4rem', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
-                    1 · STOR SASARAN (PENERIMA) *
+                    {t('transfer_target_label')}
                   </label>
                   {availableStores.length === 0 ? (
                     <p style={{ fontSize: '0.8rem', color: '#f87171', margin: 0 }}>
-                      ⚠️ Tiada stor lain dalam bengkel ini.
+                      {t('transfer_no_other_stores')}
                     </p>
                   ) : (
                     <select
@@ -350,7 +351,7 @@ const TransferModal: React.FC<TransferModalProps> = ({ isOpen, onClose, item = n
                         fontSize: '0.85rem', outline: 'none', cursor: 'pointer',
                       }}
                     >
-                      <option value="">— Pilih stor penerima —</option>
+                      <option value="">{t('transfer_target_placeholder')}</option>
                       {availableStores.map(s => (
                         <option key={s} value={s} style={{ background: '#0f172a', color: '#f1f5f9' }}>{s}</option>
                       ))}
@@ -372,7 +373,7 @@ const TransferModal: React.FC<TransferModalProps> = ({ isOpen, onClose, item = n
                 {/* 2. Kuantiti */}
                 <div style={{ marginBottom: '1rem' }}>
                   <label style={{ display: 'block', fontSize: '0.72rem', fontWeight: 700, color: '#94a3b8', marginBottom: '0.4rem', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
-                    2 · KUANTITI DIPINDAH *
+                    {t('transfer_qty_label')}
                   </label>
                   <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'center' }}>
                     <button
@@ -411,11 +412,11 @@ const TransferModal: React.FC<TransferModalProps> = ({ isOpen, onClose, item = n
                   </div>
                   {qty !== '' && Number(qty) > item.quantity && (
                     <p style={{ margin: '0.3rem 0 0', fontSize: '0.72rem', color: '#f87171' }}>
-                      ⚠️ Kuantiti melebihi baki semasa ({item.quantity} {item.unit})
+                      {t('transfer_qty_exceeds', { qty: item.quantity, unit: item.unit })}
                     </p>
                   )}
                   <p style={{ margin: '0.3rem 0 0', fontSize: '0.72rem', color: '#64748b' }}>
-                    Baki selepas pindah: <strong style={{ color: '#f1f5f9' }}>
+                    {t('transfer_remaining_label')} <strong style={{ color: '#f1f5f9' }}>
                       {qty !== '' && Number(qty) <= item.quantity
                         ? `${item.quantity - Number(qty)} ${item.unit}`
                         : '—'}
@@ -426,13 +427,13 @@ const TransferModal: React.FC<TransferModalProps> = ({ isOpen, onClose, item = n
                 {/* 3. Catatan */}
                 <div style={{ marginBottom: '1.25rem' }}>
                   <label style={{ display: 'block', fontSize: '0.72rem', fontWeight: 700, color: '#94a3b8', marginBottom: '0.4rem', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
-                    3 · CATATAN / SEBAB PINDAHAN
+                    {t('transfer_notes_label')}
                   </label>
                   <textarea
                     value={catatan}
                     onChange={e => setCatatan(e.target.value)}
                     rows={2}
-                    placeholder={isPIC ? 'Nyatakan sebab permohonan pindahan...' : 'Nyatakan sebab pindahan (pilihan)...'}
+                    placeholder={t('transfer_notes_placeholder')}
                     style={{
                       width: '100%', background: '#0f172a', color: '#f1f5f9',
                       border: '1px solid #334155', borderRadius: '0.5rem',
@@ -453,7 +454,7 @@ const TransferModal: React.FC<TransferModalProps> = ({ isOpen, onClose, item = n
                       fontSize: '0.82rem', fontWeight: 600, cursor: 'pointer',
                     }}
                   >
-                    Batal
+                    {t('btn_cancel')}
                   </button>
 
                   {isPIC && (
@@ -516,7 +517,7 @@ const TransferModal: React.FC<TransferModalProps> = ({ isOpen, onClose, item = n
               {workshopPendingTransfers.length === 0 ? (
                 <div style={{ textAlign: 'center', padding: '2rem', color: '#475569' }}>
                   <p style={{ fontSize: '2rem', margin: '0 0 0.5rem' }}>📭</p>
-                  <p style={{ margin: 0, fontSize: '0.85rem' }}>Tiada permohonan pindahan dalam bengkel ini.</p>
+                  <p style={{ margin: 0, fontSize: '0.85rem' }}>{t('transfer_empty_list')}</p>
                 </div>
               ) : (
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
