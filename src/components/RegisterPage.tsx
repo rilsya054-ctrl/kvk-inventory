@@ -50,7 +50,11 @@ export const RegisterPage: React.FC = () => {
   const [googlePin, setGooglePin] = useState('');
   const [googlePasscode, setGooglePasscode] = useState('');
   const [linkAccountName, setLinkAccountName] = useState('');
+  const [linkSelectedAccount, setLinkSelectedAccount] = useState<UserAccount | null>(null);
+  const [isLinkDropdownOpen, setIsLinkDropdownOpen] = useState(false);
+  const linkDropdownRef = useRef<HTMLDivElement>(null);
   const [linkPin, setLinkPin] = useState('');
+  const linkPinInputRef = useRef<HTMLInputElement>(null);
   const [googleError, setGoogleError] = useState('');
 
   useEffect(() => {
@@ -64,6 +68,9 @@ export const RegisterPage: React.FC = () => {
     const handleClickOutside = (e: MouseEvent) => {
       if (dropdownRef.current && !dropdownRef.current.contains(e.target as Node)) {
         setIsDropdownOpen(false);
+      }
+      if (linkDropdownRef.current && !linkDropdownRef.current.contains(e.target as Node)) {
+        setIsLinkDropdownOpen(false);
       }
     };
     document.addEventListener('mousedown', handleClickOutside);
@@ -80,6 +87,26 @@ export const RegisterPage: React.FC = () => {
       acc.role.toLowerCase().includes(term)
     );
   });
+
+  const filteredLinkUsers = userAccounts.filter(acc => {
+    if (!linkAccountName.trim()) return true;
+    const term = linkAccountName.toLowerCase().trim();
+    return (
+      acc.name.toLowerCase().includes(term) ||
+      acc.workshop.toLowerCase().includes(term) ||
+      acc.role.toLowerCase().includes(term)
+    );
+  });
+
+  const handleSelectLinkUser = (account: UserAccount) => {
+    setLinkSelectedAccount(account);
+    setLinkAccountName(account.name);
+    setIsLinkDropdownOpen(false);
+    setGoogleError('');
+    setTimeout(() => {
+      linkPinInputRef.current?.focus();
+    }, 100);
+  };
 
   const handleSelectUser = (account: UserAccount) => {
     setSelectedAccount(account);
@@ -197,7 +224,8 @@ export const RegisterPage: React.FC = () => {
     e.preventDefault();
     if (isSubmitting) return;
     setGoogleError('');
-    if (!linkAccountName.trim()) {
+    const targetName = (linkSelectedAccount?.name || linkAccountName).trim();
+    if (!targetName) {
       setGoogleError('Sila pilih nama akaun sedia ada anda.');
       return;
     }
@@ -207,7 +235,7 @@ export const RegisterPage: React.FC = () => {
     }
     setIsSubmitting(true);
     try {
-      const res = await linkGoogleAccount(linkAccountName.trim(), linkPin);
+      const res = await linkGoogleAccount(targetName, linkPin);
       if (!res.success) {
         setGoogleError(res.message || 'Gagal memautkan akaun Google.');
       }
@@ -444,24 +472,145 @@ export const RegisterPage: React.FC = () => {
 
             {googleMode === 'link' ? (
               <form onSubmit={handleLinkGoogleSubmit} className="auth-form" style={{ display: 'flex', flexDirection: 'column', gap: '1.1rem' }}>
-                <div className="form-group">
+                <div className="form-group" style={{ position: 'relative', width: '100%', boxSizing: 'border-box' }} ref={linkDropdownRef}>
                   <label htmlFor="google-link-name" style={{ display: 'block', marginBottom: '0.4rem', fontWeight: 600, fontSize: '0.85rem', color: 'var(--text-secondary)' }}>
                     {t('auth_google_select_account')}
                   </label>
-                  <select
-                    id="google-link-name"
-                    className="input-field select-field"
-                    value={linkAccountName}
-                    onChange={(e) => setLinkAccountName(e.target.value)}
-                    required
-                  >
-                    <option value="">{t('auth_google_select_placeholder')}</option>
-                    {userAccounts.map(acc => (
-                      <option key={acc.id} value={acc.name}>
-                        {acc.name} ({translateRole(lang, acc.role)} • {translateWorkshop(lang, acc.workshop)})
-                      </option>
-                    ))}
-                  </select>
+                  <div style={{ position: 'relative', width: '100%', boxSizing: 'border-box' }}>
+                    <input
+                      id="google-link-name"
+                      type="text"
+                      className="input-field"
+                      placeholder={t('auth_google_search_placeholder')}
+                      value={linkAccountName}
+                      autoComplete="off"
+                      onChange={(e) => {
+                        setLinkAccountName(e.target.value);
+                        setLinkSelectedAccount(null);
+                        setIsLinkDropdownOpen(true);
+                        setGoogleError('');
+                      }}
+                      onFocus={() => setIsLinkDropdownOpen(true)}
+                      style={{
+                        width: '100%',
+                        boxSizing: 'border-box',
+                        paddingRight: linkSelectedAccount || linkAccountName ? '2.5rem' : '1rem',
+                        paddingLeft: '1rem',
+                        paddingTop: '0.75rem',
+                        paddingBottom: '0.75rem',
+                        fontSize: '0.9rem',
+                      }}
+                      required
+                    />
+                    {(linkSelectedAccount || linkAccountName) && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setLinkSelectedAccount(null);
+                          setLinkAccountName('');
+                          setIsLinkDropdownOpen(true);
+                        }}
+                        style={{
+                          position: 'absolute',
+                          right: '10px',
+                          top: '50%',
+                          transform: 'translateY(-50%)',
+                          background: 'none',
+                          border: 'none',
+                          color: 'var(--text-muted)',
+                          cursor: 'pointer',
+                          fontSize: '1rem',
+                          padding: '0.2rem 0.4rem',
+                          borderRadius: '4px',
+                        }}
+                      >
+                        ✕
+                      </button>
+                    )}
+                  </div>
+
+                  {linkSelectedAccount && (
+                    <div style={{
+                      marginTop: '0.5rem',
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'space-between',
+                      background: 'rgba(99, 102, 241, 0.12)',
+                      border: '1px solid rgba(99, 102, 241, 0.3)',
+                      padding: '0.4rem 0.75rem',
+                      borderRadius: '6px',
+                      fontSize: '0.78rem',
+                    }}>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
+                        <span style={{ color: '#818cf8', fontWeight: 700 }}>[{translateRole(lang, linkSelectedAccount.role)}]</span>
+                        <span style={{ color: 'var(--text-secondary)' }}>•</span>
+                        <span style={{ color: '#e2e8f0' }}>{translateWorkshop(lang, linkSelectedAccount.workshop)}</span>
+                      </div>
+                      <span style={{ color: '#34d399', fontWeight: 600 }}>{t('auth_selected_badge')}</span>
+                    </div>
+                  )}
+
+                  {isLinkDropdownOpen && !linkSelectedAccount && (
+                    <div style={{
+                      position: 'absolute',
+                      top: '100%',
+                      left: 0,
+                      right: 0,
+                      width: '100%',
+                      boxSizing: 'border-box',
+                      marginTop: '4px',
+                      background: '#1e293b',
+                      border: '1px solid rgba(255, 255, 255, 0.12)',
+                      borderRadius: '8px',
+                      boxShadow: '0 12px 30px rgba(0, 0, 0, 0.5)',
+                      maxHeight: '220px',
+                      overflowY: 'auto',
+                      zIndex: 50,
+                    }}>
+                      {filteredLinkUsers.length === 0 ? (
+                        <div style={{ padding: '0.85rem 1rem', fontSize: '0.82rem', color: 'var(--text-muted)', textAlign: 'center' }}>
+                          {t('auth_no_name_found', { query: linkAccountName })}
+                        </div>
+                      ) : (
+                        filteredLinkUsers.map(userAcc => (
+                          <div
+                            key={userAcc.id}
+                            onClick={() => handleSelectLinkUser(userAcc)}
+                            style={{
+                              padding: '0.65rem 1rem',
+                              cursor: 'pointer',
+                              borderBottom: '1px solid rgba(255, 255, 255, 0.05)',
+                              display: 'flex',
+                              alignItems: 'center',
+                              justifyContent: 'space-between',
+                              transition: 'background 0.15s ease',
+                            }}
+                            onMouseEnter={(e) => (e.currentTarget.style.background = 'rgba(99, 102, 241, 0.18)')}
+                            onMouseLeave={(e) => (e.currentTarget.style.background = 'transparent')}
+                          >
+                            <div>
+                              <div style={{ fontWeight: 600, fontSize: '0.88rem', color: '#f8fafc' }}>
+                                {userAcc.name}
+                              </div>
+                              <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>
+                                {translateWorkshop(lang, userAcc.workshop)}
+                              </div>
+                            </div>
+                            <span style={{
+                              fontSize: '0.7rem',
+                              fontWeight: 700,
+                              padding: '0.15rem 0.45rem',
+                              borderRadius: '4px',
+                              background: userAcc.role === 'Ketua Bengkel' ? 'rgba(168, 85, 247, 0.2)' : userAcc.role === 'PIC' ? 'rgba(6, 182, 212, 0.2)' : 'rgba(148, 163, 184, 0.2)',
+                              color: userAcc.role === 'Ketua Bengkel' ? '#c084fc' : userAcc.role === 'PIC' ? '#22d3ee' : '#94a3b8'
+                            }}>
+                              {translateRole(lang, userAcc.role)}
+                            </span>
+                          </div>
+                        ))
+                      )}
+                    </div>
+                  )}
                 </div>
 
                 <div className="form-group">
@@ -470,6 +619,7 @@ export const RegisterPage: React.FC = () => {
                   </label>
                   <input
                     id="google-link-pin"
+                    ref={linkPinInputRef}
                     type="password"
                     maxLength={4}
                     className="input-field"
@@ -765,11 +915,11 @@ export const RegisterPage: React.FC = () => {
                   fontSize: '0.78rem'
                 }}>
                   <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
-                    <span style={{ color: '#818cf8', fontWeight: 700 }}>[{selectedAccount.role}]</span>
+                    <span style={{ color: '#818cf8', fontWeight: 700 }}>[{translateRole(lang, selectedAccount.role)}]</span>
                     <span style={{ color: 'var(--text-secondary)' }}>•</span>
-                    <span style={{ color: '#e2e8f0' }}>{selectedAccount.workshop}</span>
+                    <span style={{ color: '#e2e8f0' }}>{translateWorkshop(lang, selectedAccount.workshop)}</span>
                   </div>
-                  <span style={{ color: '#34d399', fontWeight: 600 }}>✓ Dipilih</span>
+                  <span style={{ color: '#34d399', fontWeight: 600 }}>{t('auth_selected_badge')}</span>
                 </div>
               )}
 

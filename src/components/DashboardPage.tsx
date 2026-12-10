@@ -233,6 +233,7 @@ export const DashboardPage: React.FC = () => {
   const [returnQtyInput, setReturnQtyInput] = useState<number | ''>(1);
   const [returnNoteInput, setReturnNoteInput] = useState('');
   const [deleteModalItem, setDeleteModalItem] = useState<InventoryItem | null>(null);
+  const [deleteReasonType, setDeleteReasonType] = useState<'' | 'Rosak' | 'Lupus' | 'Hilang' | 'Lain-lain'>('');
   const [deleteReasonInput, setDeleteReasonInput] = useState('');
 
   const handleOpenReturnModal = (loan: Transaction) => {
@@ -257,11 +258,23 @@ export const DashboardPage: React.FC = () => {
 
   const handleConfirmDeleteSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!deleteModalItem || isSubmitting) return;
+    if (!deleteModalItem || isSubmitting || !deleteReasonType) return;
+    if (deleteReasonType === 'Lain-lain' && !deleteReasonInput.trim()) return;
+
+    const resolvedReason =
+      deleteReasonType === 'Lain-lain'
+        ? deleteReasonInput.trim()
+        : deleteReasonType === 'Rosak'
+        ? t('delete_reason_damaged')
+        : deleteReasonType === 'Lupus'
+        ? t('delete_reason_disposed')
+        : t('delete_reason_lost');
+
     setIsSubmitting(true);
-    deleteItem(deleteModalItem.id, deleteReasonInput.trim() || undefined);
+    deleteItem(deleteModalItem.id, resolvedReason);
     showToast(t('toast_item_deleted', { name: deleteModalItem.name }), 'info');
     setDeleteModalItem(null);
+    setDeleteReasonType('');
     setDeleteReasonInput('');
     setTimeout(() => setIsSubmitting(false), 600);
   };
@@ -621,6 +634,7 @@ export const DashboardPage: React.FC = () => {
     const target = items.find(i => i.id === id);
     if (!target) return;
     setDeleteModalItem(target);
+    setDeleteReasonType('');
     setDeleteReasonInput('');
   };
 
@@ -2372,25 +2386,25 @@ export const DashboardPage: React.FC = () => {
                           return (
                             <div key={loan.id} className="loan-card" style={{ borderTop: loan.kategori === 'peralatan' ? '4px solid var(--primary)' : '4px solid var(--secondary)' }}>
                               <div className="loan-meta">
-                                <span className="loan-borrower">👤 Peminjam: {loan.borrowerName}</span>
-                                <span className="loan-date">{loan.dateBorrowed}</span>
+                                <span className="loan-borrower">👤 {t('borrow_card_borrower')} {loan.borrowerName}</span>
+                                <span className="loan-date">{formatDisplayTimestamp(lang, loan.dateBorrowed)}</span>
                               </div>
                               <div className="loan-details">
                                 <span style={{ fontSize: '0.7rem', textTransform: 'uppercase', fontWeight: 700, color: loan.kategori === 'peralatan' ? '#a5b4fc' : '#22d3ee' }}>
-                                  {loan.kategori === 'peralatan' ? '🔧 Pinjaman Peralatan' : '🧪 Pengambilan Barang Luak'}
+                                  {loan.kategori === 'peralatan' ? t('lect_req_borrow_tag') : t('lect_req_consumable_tag')}
                                 </span>
                                 <h4 style={{ margin: '0.25rem 0' }}>{loan.itemName}</h4>
-                                <p>Kuantiti dipinta: <strong style={{ color: loan.kategori === 'peralatan' ? 'var(--primary)' : 'var(--secondary)' }}>{loan.quantity} {itemUnit}</strong></p>
+                                <p>{t('lect_requested_qty')} <strong style={{ color: loan.kategori === 'peralatan' ? 'var(--primary)' : 'var(--secondary)' }}>{loan.quantity} {itemUnit}</strong></p>
                                 <p style={{ fontSize: '0.85rem', color: 'var(--text-secondary)' }}>
-                                  {loan.kategori === 'peralatan' ? 'Tarikh Mahu Pinjam: ' : 'Tarikh Mahu Pakai: '}
+                                  {loan.kategori === 'peralatan' ? `${t('lect_borrow_date')} ` : `${t('lect_usage_date')} `}
                                   <strong style={{ color: 'var(--text-primary)' }}>{loan.tarikhMahuPinjam || '-'}</strong>
                                 </p>
                                 {loan.kategori === 'peralatan' && (
                                   <p style={{ fontSize: '0.85rem', color: 'var(--text-secondary)', marginBottom: '0.25rem' }}>
-                                    Target Pulang: <strong style={{ color: 'var(--warning)' }}>{loan.tarikhJangkaPulang}</strong>
+                                    {t('lect_expected_return')} <strong style={{ color: 'var(--warning)' }}>{loan.tarikhJangkaPulang}</strong>
                                   </p>
                                 )}
-                                <p className="loan-purpose">Tujuan: &ldquo;{loan.purpose}&rdquo;</p>
+                                <p className="loan-purpose">{t('lect_purpose')} &ldquo;{loan.purpose}&rdquo;</p>
                               </div>
                               <div className="loan-actions">
                                 <button
@@ -4954,16 +4968,41 @@ export const DashboardPage: React.FC = () => {
               </div>
 
               <div className="form-group" style={{ marginBottom: 0 }}>
-                <label htmlFor="delete-reason-input">{t('delete_reason_label')}</label>
-                <input
-                  id="delete-reason-input"
-                  type="text"
+                <label htmlFor="delete-reason-select">{t('delete_reason_label')}</label>
+                <select
+                  id="delete-reason-select"
                   className="input-field"
-                  placeholder={t('delete_reason_placeholder')}
-                  value={deleteReasonInput}
-                  onChange={(e) => setDeleteReasonInput(e.target.value)}
-                />
+                  value={deleteReasonType}
+                  onChange={(e) => {
+                    const val = e.target.value as '' | 'Rosak' | 'Lupus' | 'Hilang' | 'Lain-lain';
+                    setDeleteReasonType(val);
+                    if (val !== 'Lain-lain') setDeleteReasonInput('');
+                  }}
+                  required
+                >
+                  <option value="">{t('delete_reason_select_placeholder')}</option>
+                  <option value="Rosak">{t('delete_reason_damaged')}</option>
+                  <option value="Lupus">{t('delete_reason_disposed')}</option>
+                  <option value="Hilang">{t('delete_reason_lost')}</option>
+                  <option value="Lain-lain">{t('delete_reason_other')}</option>
+                </select>
               </div>
+
+              {deleteReasonType === 'Lain-lain' && (
+                <div className="form-group" style={{ marginBottom: 0 }}>
+                  <label htmlFor="delete-reason-input">{t('delete_reason_other_label')}</label>
+                  <input
+                    id="delete-reason-input"
+                    type="text"
+                    className="input-field"
+                    placeholder={t('delete_reason_placeholder')}
+                    value={deleteReasonInput}
+                    onChange={(e) => setDeleteReasonInput(e.target.value)}
+                    required
+                    autoFocus
+                  />
+                </div>
+              )}
 
               <div className="modal-footer">
                 <button type="button" className="btn btn-secondary" onClick={() => setDeleteModalItem(null)}>
@@ -4971,11 +5010,13 @@ export const DashboardPage: React.FC = () => {
                 </button>
                 <button
                   type="submit"
-                  disabled={isSubmitting}
+                  disabled={isSubmitting || !deleteReasonType || (deleteReasonType === 'Lain-lain' && !deleteReasonInput.trim())}
                   className="btn"
                   style={{
                     background: 'linear-gradient(135deg, #dc2626, #b91c1c)',
                     color: '#fff',
+                    opacity: !deleteReasonType || (deleteReasonType === 'Lain-lain' && !deleteReasonInput.trim()) ? 0.55 : 1,
+                    cursor: !deleteReasonType || (deleteReasonType === 'Lain-lain' && !deleteReasonInput.trim()) ? 'not-allowed' : 'pointer',
                   }}
                 >
                   {isSubmitting ? t('btn_processing') : `🗑️ ${t('btn_delete')}`}
