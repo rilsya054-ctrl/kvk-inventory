@@ -47,6 +47,7 @@ export const translateNotificationMessage = (lang: Language, message: string): s
     .replace(/^\[DITOLAK\]/, '[REJECTED]')
     .replace(/^\[PEMULANGAN\]/, '[RETURNED]')
     .replace(/^\[PADAM\]/, '[DELETED]')
+    .replace(/^\[KEMAS KINI\]/, '[UPDATED]')
     .replace(/^\[KEMASKINI\]/, '[UPDATED]')
     .replace(/^\[PINDAH STOK\]/, '[STOCK TRANSFER]')
     .replace(/^\[PERMOHONAN PINDAH\]/, '[TRANSFER REQUEST]')
@@ -68,10 +69,15 @@ export const translateNotificationMessage = (lang: Language, message: string): s
     .replace(' (Kuantiti: ', ' (Quantity: ')
     .replace(' ke dalam ', ' into ')
     .replace(' memadam barang "', ' deleted item "')
+    .replace(' mengemas kini barang ', ' updated item ')
+    .replace(' memindahkan ', ' transferred ')
     .replace(' daripada ', ' from ')
+    .replace(' dari ', ' from ')
     .replace('Peralatan "', 'Equipment "')
+    .replace(' telah dipulangkan oleh ', ' was returned by ')
     .replace(' dipulangkan oleh ', ' was returned by ')
-    .replace(' Catatan: ', ' Note: ');
+    .replace(' Catatan: ', ' Note: ')
+    .replace('| Catatan:', '| Note:');
 
   return out;
 };
@@ -86,6 +92,16 @@ export const translations = {
     auth_or: 'atau',
     auth_google_continue: 'Teruskan dengan Google',
     auth_google_verified: 'Akaun Google Disahkan',
+    auth_google_signout: 'Log Keluar',
+    auth_google_tab_new: 'Daftar Profil Baharu',
+    auth_google_tab_link: 'Pautkan Akaun PIN',
+    auth_google_select_account: 'Pilih Akaun Sedia Ada *',
+    auth_google_select_placeholder: '-- Pilih nama anda --',
+    auth_google_link_pin_label: 'Masukkan PIN 4-Digit Akaun Sedia Ada *',
+    auth_google_link_btn: 'Pautkan & Masuk Sistem ➔',
+    auth_google_pin_optional: 'PIN 4-Digit (Pilihan — untuk log masuk PIN)',
+    auth_google_pin_placeholder: 'Kosongkan jika guna Google sahaja',
+    auth_google_save_btn: 'Simpan Profil & Masuk Sistem ➔',
     auth_name_label: 'Nama Pengguna / Pensyarah',
     auth_name_placeholder: 'Taip nama anda untuk carian pantas...',
     auth_no_name_found: 'Tiada nama ditemui untuk "{query}". Sila daftar di tab sebelah.',
@@ -292,11 +308,47 @@ export const translations = {
     members_desc: 'Senarai pensyarah dan staf berdaftar di bawah bengkel ini berserta kawalan keselamatan PIN 4-digit.',
     members_add_btn: 'Tambah Ahli Baru',
     members_search_placeholder: 'Cari nama atau peranan ahli...',
+    members_showing_of: 'Memaparkan {shown} daripada {total} ahli berdaftar',
+    members_empty_title: 'Tiada Ahli Dijumpai',
+    members_empty_search: 'Tiada rekod ahli yang sepadan dengan carian anda.',
+    members_empty_none: 'Belum ada ahli berdaftar untuk bengkel ini.',
+    members_col_name: 'Nama Penuh Pensyarah / Staf',
+    members_col_role: 'Peranan',
+    members_col_date: 'Tarikh Daftar',
+    members_col_action: 'Tindakan',
+    members_your_account: 'Akaun Anda',
+    members_access_pin: 'PIN Akses: ••••',
+    members_change_pin: 'Tukar PIN',
+    members_delete: 'Padam',
+    members_view_only: 'Paparan Sahaja',
     settings_title: 'Tetapan Sistem & Profil',
     settings_desc: 'Urus maklumat organisasi kolej, bengkel, serta profil peribadi dan keselamatan PIN 4-digit akaun anda.',
     settings_tab_org: 'Maklumat Organisasi & Bengkel',
     settings_tab_personal: 'Maklumat Peribadi',
     settings_save_org: 'Simpan Tetapan Organisasi',
+    settings_org_logo_title: 'Logo Rasmi Kolej Vokasional (KV)',
+    settings_org_logo_desc: 'Logo ini akan digunakan secara automatik pada Header Sistem dan Cetakan Laporan PDF (Format: PNG, JPG, WEBP • Maksimum: 3MB).',
+    settings_org_logo_upload: 'Muat Naik Logo Baharu',
+    settings_org_logo_delete: 'Padam Logo',
+    settings_org_details_title: 'Butiran Kolej Vokasional & Bengkel',
+    settings_org_kv_name: 'Nama Kolej Vokasional',
+    settings_org_workshop_name: 'Nama Bengkel / Jabatan',
+    settings_org_phone: 'No. Telefon Pejabat / Bengkel',
+    settings_org_email: 'E-mel Rasmi Bengkel / Stor',
+    settings_org_address: 'Alamat Penuh Bengkel / Kolej',
+    settings_profile_title: 'Profil Pengguna',
+    settings_profile_avatar_desc: 'Pilih gambar profil peribadi anda (Format: PNG, JPG, WEBP • Maksimum: 2MB).',
+    settings_profile_avatar_upload: 'Muat Naik Gambar Profil',
+    settings_profile_avatar_delete: 'Padam Gambar',
+    settings_profile_name: 'Nama Penuh',
+    settings_profile_role_ro: 'Peranan / Role (Read-only)',
+    settings_profile_workshop_ro: 'Bengkel Berdaftar (Read-only)',
+    settings_security_title: 'Keselamatan & Kemaskini PIN 4-Digit',
+    settings_security_desc: 'Untuk menukar PIN akses 4-digit anda, sila isi semua medan di bawah. Biarkan kosong jika tidak mahu mengubah PIN semasa.',
+    settings_pin_current: 'PIN 4-Digit Semasa',
+    settings_pin_new: 'PIN 4-Digit Baharu',
+    settings_pin_confirm: 'Pengesahan PIN Baharu',
+    settings_profile_save: 'Kemaskini Profil & PIN',
 
     // Modals & Common Buttons
     modal_add_title: 'Tambah Barang Baru',
@@ -393,7 +445,17 @@ export const translations = {
     auth_tab_register: 'Register Account',
     auth_or: 'or',
     auth_google_continue: 'Continue with Google',
-    auth_google_verified: 'Google Account Verified',
+    auth_google_verified: 'Verified Google Account',
+    auth_google_signout: 'Sign Out',
+    auth_google_tab_new: 'Register New Profile',
+    auth_google_tab_link: 'Link PIN Account',
+    auth_google_select_account: 'Select Existing Account *',
+    auth_google_select_placeholder: '-- Select your name --',
+    auth_google_link_pin_label: 'Enter Existing Account 4-Digit PIN *',
+    auth_google_link_btn: 'Link & Sign In ➔',
+    auth_google_pin_optional: '4-Digit PIN (Optional — for PIN login)',
+    auth_google_pin_placeholder: 'Leave blank if using Google only',
+    auth_google_save_btn: 'Save Profile & Sign In ➔',
     auth_name_label: 'User / Lecturer Name',
     auth_name_placeholder: 'Type your name for quick search...',
     auth_no_name_found: 'No name found for "{query}". Please register in the next tab.',
@@ -600,11 +662,47 @@ export const translations = {
     members_desc: 'List of registered lecturers and staff in this workshop with 4-digit PIN security.',
     members_add_btn: 'Add New Member',
     members_search_placeholder: 'Search member name or role...',
+    members_showing_of: 'Showing {shown} of {total} registered members',
+    members_empty_title: 'No Members Found',
+    members_empty_search: 'No member records match your search.',
+    members_empty_none: 'No registered members in this workshop yet.',
+    members_col_name: 'Full Name of Lecturer / Staff',
+    members_col_role: 'Role',
+    members_col_date: 'Registration Date',
+    members_col_action: 'Actions',
+    members_your_account: 'Your Account',
+    members_access_pin: 'Access PIN: ••••',
+    members_change_pin: 'Change PIN',
+    members_delete: 'Delete',
+    members_view_only: 'View Only',
     settings_title: 'System & Profile Settings',
     settings_desc: 'Manage college and workshop organization details, personal profile, and 4-digit PIN security.',
     settings_tab_org: 'Organization & Workshop Info',
     settings_tab_personal: 'Personal Profile',
-    settings_save_org: 'Save Organization Settings',
+    settings_save_org: 'Save Organization Info',
+    settings_org_logo_title: 'Official Vocational College (KV) Logo',
+    settings_org_logo_desc: 'This logo will be automatically used on the System Header and PDF Report Printouts (Format: PNG, JPG, WEBP • Max: 3MB).',
+    settings_org_logo_upload: 'Upload New Logo',
+    settings_org_logo_delete: 'Remove Logo',
+    settings_org_details_title: 'Vocational College & Workshop Details',
+    settings_org_kv_name: 'Vocational College Name',
+    settings_org_workshop_name: 'Workshop / Department Name',
+    settings_org_phone: 'Office / Workshop Phone No.',
+    settings_org_email: 'Official Workshop / Store Email',
+    settings_org_address: 'Full Workshop / College Address',
+    settings_profile_title: 'User Profile',
+    settings_profile_avatar_desc: 'Choose your personal profile picture (Format: PNG, JPG, WEBP • Max: 2MB).',
+    settings_profile_avatar_upload: 'Upload Profile Picture',
+    settings_profile_avatar_delete: 'Remove Picture',
+    settings_profile_name: 'Full Name',
+    settings_profile_role_ro: 'Role (Read-only)',
+    settings_profile_workshop_ro: 'Registered Workshop (Read-only)',
+    settings_security_title: 'Security & Update 4-Digit PIN',
+    settings_security_desc: 'To change your 4-digit access PIN, please fill in all fields below. Leave blank if you do not wish to change your current PIN.',
+    settings_pin_current: 'Current 4-Digit PIN',
+    settings_pin_new: 'New 4-Digit PIN',
+    settings_pin_confirm: 'Confirm New PIN',
+    settings_profile_save: 'Update Profile & PIN',
 
     // Modals & Common Buttons
     modal_add_title: 'Add New Stock',

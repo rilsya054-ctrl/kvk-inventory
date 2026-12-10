@@ -365,7 +365,7 @@ export const RegisterPage: React.FC = () => {
                 )}
                 <div style={{ minWidth: 0 }}>
                   <div style={{ fontSize: '0.82rem', fontWeight: 700, color: 'var(--text-primary)' }}>
-                    Akaun Google Disahkan
+                    {t('auth_google_verified')}
                   </div>
                   <div style={{ fontSize: '0.76rem', color: 'var(--text-secondary)', wordBreak: 'break-word' }}>
                     {pendingGoogleUser.email}
@@ -378,7 +378,7 @@ export const RegisterPage: React.FC = () => {
                 className="btn btn-secondary"
                 style={{ fontSize: '0.76rem', padding: '0.4rem 0.75rem', minHeight: '36px' }}
               >
-                Log Keluar
+                {t('auth_google_signout')}
               </button>
             </div>
 
@@ -405,7 +405,7 @@ export const RegisterPage: React.FC = () => {
                   cursor: 'pointer',
                 }}
               >
-                📝 Daftar Profil Baharu
+                📝 {t('auth_google_tab_new')}
               </button>
               <button
                 type="button"
@@ -421,7 +421,7 @@ export const RegisterPage: React.FC = () => {
                   cursor: 'pointer',
                 }}
               >
-                🔗 Pautkan Akaun PIN
+                🔗 {t('auth_google_tab_link')}
               </button>
             </div>
 
@@ -446,7 +446,7 @@ export const RegisterPage: React.FC = () => {
               <form onSubmit={handleLinkGoogleSubmit} className="auth-form" style={{ display: 'flex', flexDirection: 'column', gap: '1.1rem' }}>
                 <div className="form-group">
                   <label htmlFor="google-link-name" style={{ display: 'block', marginBottom: '0.4rem', fontWeight: 600, fontSize: '0.85rem', color: 'var(--text-secondary)' }}>
-                    Pilih Akaun Sedia Ada *
+                    {t('auth_google_select_account')}
                   </label>
                   <select
                     id="google-link-name"
@@ -455,10 +455,10 @@ export const RegisterPage: React.FC = () => {
                     onChange={(e) => setLinkAccountName(e.target.value)}
                     required
                   >
-                    <option value="">-- Pilih nama anda --</option>
+                    <option value="">{t('auth_google_select_placeholder')}</option>
                     {userAccounts.map(acc => (
                       <option key={acc.id} value={acc.name}>
-                        {acc.name} ({acc.role} • {acc.workshop})
+                        {acc.name} ({translateRole(lang, acc.role)} • {translateWorkshop(lang, acc.workshop)})
                       </option>
                     ))}
                   </select>
@@ -466,7 +466,7 @@ export const RegisterPage: React.FC = () => {
 
                 <div className="form-group">
                   <label htmlFor="google-link-pin" style={{ display: 'block', marginBottom: '0.4rem', fontWeight: 600, fontSize: '0.85rem', color: 'var(--text-secondary)' }}>
-                    Masukkan PIN 4-Digit Akaun Sedia Ada *
+                    {t('auth_google_link_pin_label')}
                   </label>
                   <input
                     id="google-link-pin"
@@ -496,20 +496,20 @@ export const RegisterPage: React.FC = () => {
                     boxShadow: '0 4px 15px rgba(79, 70, 229, 0.4)',
                   }}
                 >
-                  Pautkan & Masuk Sistem ➔
+                  {t('auth_google_link_btn')}
                 </button>
               </form>
             ) : (
               <form onSubmit={handleCreateGoogleProfileSubmit} className="auth-form" style={{ display: 'flex', flexDirection: 'column', gap: '1.1rem' }}>
                 <div className="form-group">
                   <label htmlFor="google-new-name" style={{ display: 'block', marginBottom: '0.4rem', fontWeight: 600, fontSize: '0.85rem', color: 'var(--text-secondary)' }}>
-                    Nama Penuh *
+                    {t('auth_reg_name_label')}
                   </label>
                   <input
                     id="google-new-name"
                     type="text"
                     className="input-field"
-                    placeholder="Contoh: Encik Ahmad Zaki"
+                    placeholder={t('auth_reg_name_placeholder')}
                     value={googleName}
                     onChange={(e) => setGoogleName(e.target.value)}
                     required
@@ -518,7 +518,7 @@ export const RegisterPage: React.FC = () => {
 
                 <div className="form-group">
                   <label htmlFor="google-new-role" style={{ display: 'block', marginBottom: '0.4rem', fontWeight: 600, fontSize: '0.85rem', color: 'var(--text-secondary)' }}>
-                    Peranan (Role) *
+                    {t('auth_reg_role_label')}
                   </label>
                   <select
                     id="google-new-role"
@@ -526,15 +526,15 @@ export const RegisterPage: React.FC = () => {
                     value={googleRole}
                     onChange={(e) => setGoogleRole(e.target.value as UserRole)}
                   >
-                    <option value="Pensyarah">Pensyarah (Peminjam sahaja)</option>
-                    <option value="PIC">PIC Stor (Urus stor sendiri)</option>
-                    <option value="Ketua Bengkel">Ketua Bengkel (Urus & Lulus Pinjaman)</option>
+                    <option value="Pensyarah">{t('auth_role_lecturer_opt')}</option>
+                    <option value="PIC">{t('auth_role_pic_opt')}</option>
+                    <option value="Ketua Bengkel">{t('auth_role_admin_opt')}</option>
                   </select>
                 </div>
 
                 <div className="form-group">
                   <label htmlFor="google-new-workshop" style={{ display: 'block', marginBottom: '0.4rem', fontWeight: 600, fontSize: '0.85rem', color: 'var(--text-secondary)' }}>
-                    Bengkel *
+                    {t('auth_reg_workshop_label')}
                   </label>
                   <select
                     id="google-new-workshop"
@@ -542,23 +542,23 @@ export const RegisterPage: React.FC = () => {
                     value={googleWorkshop}
                     onChange={(e) => setGoogleWorkshop(e.target.value as WorkshopType)}
                   >
-                    <option value="Perakaunan">Perakaunan</option>
-                    <option value="Teknologi Penyejukan dan Penyamanan Udara">Teknologi Penyejukan dan Penyamanan Udara (TPPU)</option>
-                    <option value="Teknologi Automotif">Teknologi Automotif</option>
-                    <option value="Pengurusan Perniagaan">Pengurusan Perniagaan</option>
+                    <option value="Perakaunan">{translateWorkshop(lang, 'Perakaunan')}</option>
+                    <option value="Teknologi Penyejukan dan Penyamanan Udara">{translateWorkshop(lang, 'Teknologi Penyejukan dan Penyamanan Udara')}</option>
+                    <option value="Teknologi Automotif">{translateWorkshop(lang, 'Teknologi Automotif')}</option>
+                    <option value="Pengurusan Perniagaan">{translateWorkshop(lang, 'Pengurusan Perniagaan')}</option>
                   </select>
                 </div>
 
                 <div className="form-group">
                   <label htmlFor="google-new-pin" style={{ display: 'block', marginBottom: '0.4rem', fontWeight: 600, fontSize: '0.85rem', color: 'var(--text-secondary)' }}>
-                    PIN 4-Digit (Pilihan — untuk log masuk PIN)
+                    {t('auth_google_pin_optional')}
                   </label>
                   <input
                     id="google-new-pin"
                     type="password"
                     maxLength={4}
                     className="input-field"
-                    placeholder="Kosongkan jika guna Google sahaja"
+                    placeholder={t('auth_google_pin_placeholder')}
                     value={googlePin}
                     onChange={(e) => setGooglePin(e.target.value.replace(/\D/g, ''))}
                     style={{ fontSize: '1rem', letterSpacing: '0.2em', textAlign: 'center' }}
@@ -573,13 +573,13 @@ export const RegisterPage: React.FC = () => {
                     borderRadius: '8px',
                   }}>
                     <label htmlFor="google-new-passcode" style={{ display: 'block', marginBottom: '0.35rem', fontWeight: 700, fontSize: '0.82rem', color: '#fbbf24' }}>
-                      🔒 Kunci Pengesahan Bengkel (Master Passcode) *
+                      {t('auth_passcode_label')}
                     </label>
                     <input
                       id="google-new-passcode"
                       type="password"
                       className="input-field"
-                      placeholder="Masukkan passcode bengkel"
+                      placeholder={t('auth_passcode_placeholder')}
                       value={googlePasscode}
                       onChange={(e) => setGooglePasscode(e.target.value)}
                       required
@@ -602,7 +602,7 @@ export const RegisterPage: React.FC = () => {
                     boxShadow: '0 4px 15px rgba(6, 182, 212, 0.35)',
                   }}
                 >
-                  Simpan Profil & Masuk Sistem ➔
+                  {t('auth_google_save_btn')}
                 </button>
               </form>
             )}

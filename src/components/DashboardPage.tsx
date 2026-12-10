@@ -3351,22 +3351,15 @@ export const DashboardPage: React.FC = () => {
               </div>
 
               <div style={{ fontSize: '0.85rem', color: 'var(--text-secondary)' }}>
-                Memaparkan{' '}
-                <strong style={{ color: 'var(--text-primary)' }}>
-                  {
-                    userAccounts
-                      .filter(m => m.workshop === user.workshop)
-                      .filter(m =>
-                        m.name.toLowerCase().includes(memberSearchTerm.toLowerCase()) ||
-                        m.role.toLowerCase().includes(memberSearchTerm.toLowerCase())
-                      ).length
-                  }
-                </strong>{' '}
-                daripada{' '}
-                <strong style={{ color: 'var(--text-primary)' }}>
-                  {userAccounts.filter(m => m.workshop === user.workshop).length}
-                </strong>{' '}
-                ahli berdaftar
+                {t('members_showing_of', {
+                  shown: userAccounts
+                    .filter(m => m.workshop === user.workshop)
+                    .filter(m =>
+                      m.name.toLowerCase().includes(memberSearchTerm.toLowerCase()) ||
+                      m.role.toLowerCase().includes(memberSearchTerm.toLowerCase())
+                    ).length,
+                  total: userAccounts.filter(m => m.workshop === user.workshop).length,
+                })}
               </div>
             </div>
 
@@ -3383,11 +3376,11 @@ export const DashboardPage: React.FC = () => {
                 return (
                   <div className="empty-state" style={{ padding: '3rem 1rem' }}>
                     <span style={{ fontSize: '3rem' }}>👥</span>
-                    <h4>Tiada Ahli Dijumpai</h4>
+                    <h4>{t('members_empty_title')}</h4>
                     <p>
                       {memberSearchTerm
-                        ? 'Tiada rekod ahli yang sepadan dengan carian anda.'
-                        : 'Belum ada ahli berdaftar untuk bengkel ini.'}
+                        ? t('members_empty_search')
+                        : t('members_empty_none')}
                     </p>
                   </div>
                 );
@@ -3398,10 +3391,10 @@ export const DashboardPage: React.FC = () => {
                   <table className="inventory-table responsive-card-table" style={{ width: '100%', borderCollapse: 'collapse' }}>
                     <thead>
                       <tr>
-                        <th style={{ textAlign: 'left', padding: '0.9rem 1rem' }}>Nama Penuh Pensyarah / Staf</th>
-                        <th style={{ textAlign: 'center', padding: '0.9rem 1rem' }}>Peranan</th>
-                        <th style={{ textAlign: 'center', padding: '0.9rem 1rem' }}>Tarikh Daftar</th>
-                        <th style={{ textAlign: 'center', padding: '0.9rem 1rem' }}>Tindakan</th>
+                        <th style={{ textAlign: 'left', padding: '0.9rem 1rem' }}>{t('members_col_name')}</th>
+                        <th style={{ textAlign: 'center', padding: '0.9rem 1rem' }}>{t('members_col_role')}</th>
+                        <th style={{ textAlign: 'center', padding: '0.9rem 1rem' }}>{t('members_col_date')}</th>
+                        <th style={{ textAlign: 'center', padding: '0.9rem 1rem' }}>{t('members_col_action')}</th>
                       </tr>
                     </thead>
                     <tbody>
@@ -3482,12 +3475,12 @@ export const DashboardPage: React.FC = () => {
                                           fontWeight: 700
                                         }}
                                       >
-                                        Akaun Anda
+                                        {t('members_your_account')}
                                       </span>
                                     )}
                                   </div>
                                   <div style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', marginTop: '0.15rem' }}>
-                                    PIN Akses: ••••
+                                    {t('members_access_pin')}
                                   </div>
                                 </div>
                               </div>
@@ -3508,7 +3501,7 @@ export const DashboardPage: React.FC = () => {
                                 }}
                               >
                                 <span>{roleColor.icon}</span>
-                                <span>{member.role}</span>
+                                <span>{translateRole(lang, member.role)}</span>
                               </span>
                             </td>
                             <td data-label="Tarikh Daftar" style={{ textAlign: 'center', padding: '0.9rem 1rem', fontSize: '0.88rem', color: 'var(--text-secondary)' }}>
@@ -3535,7 +3528,7 @@ export const DashboardPage: React.FC = () => {
                                     }}
                                     title="Tukar Kod PIN 4-Digit"
                                   >
-                                    🔑 Tukar PIN
+                                    🔑 {t('members_change_pin')}
                                   </button>
                                   <button
                                     type="button"
@@ -3560,11 +3553,11 @@ export const DashboardPage: React.FC = () => {
                                     }}
                                     title="Padam Akaun Ahli"
                                   >
-                                    🗑️ Padam
+                                    🗑️ {t('members_delete')}
                                   </button>
                                 </div>
                               ) : (
-                                <span style={{ fontSize: '0.78rem', color: 'var(--text-secondary)' }}>Paparan Sahaja</span>
+                                <span style={{ fontSize: '0.78rem', color: 'var(--text-secondary)' }}>{t('members_view_only')}</span>
                               )}
                             </td>
                           </tr>
@@ -3680,7 +3673,7 @@ export const DashboardPage: React.FC = () => {
                   padding: '1.5rem'
                 }}>
                   <h4 style={{ margin: '0 0 1rem 0', fontSize: '1.05rem', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                    <span>📷</span> Logo Rasmi Kolej Vokasional (KV)
+                    <span>📷</span> {t('settings_org_logo_title')}
                   </h4>
                   <div style={{ display: 'flex', alignItems: 'center', gap: '1.5rem', flexWrap: 'wrap' }}>
                     <div style={{
@@ -3707,7 +3700,7 @@ export const DashboardPage: React.FC = () => {
                     </div>
                     <div style={{ flexGrow: 1, minWidth: '240px' }}>
                       <p style={{ margin: '0 0 0.75rem 0', fontSize: '0.85rem', color: 'var(--text-secondary)' }}>
-                        Logo ini akan digunakan secara automatik pada Header Sistem dan Cetakan Laporan PDF (Format: PNG, JPG, WEBP • Maksimum: 3MB).
+                        {t('settings_org_logo_desc')}
                       </p>
                       <div style={{ display: 'flex', gap: '0.75rem', flexWrap: 'wrap', alignItems: 'center' }}>
                         <label
@@ -3721,7 +3714,7 @@ export const DashboardPage: React.FC = () => {
                             padding: '0.45rem 0.9rem'
                           }}
                         >
-                          <span>📷</span> Muat Naik Logo Baharu
+                          <span>📷</span> {t('settings_org_logo_upload')}
                           <input
                             type="file"
                             accept="image/png,image/jpeg,image/webp"
@@ -3759,7 +3752,7 @@ export const DashboardPage: React.FC = () => {
                               padding: '0.45rem 0.9rem'
                             }}
                           >
-                            Padam Logo
+                            {t('settings_org_logo_delete')}
                           </button>
                         )}
                       </div>
@@ -3778,13 +3771,13 @@ export const DashboardPage: React.FC = () => {
                   gap: '1.25rem'
                 }}>
                   <h4 style={{ margin: 0, fontSize: '1.05rem', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                    <span>🏫</span> Butiran Kolej Vokasional & Bengkel
+                    <span>🏫</span> {t('settings_org_details_title')}
                   </h4>
 
                   <div className="form-row">
                     <div>
                       <label style={{ display: 'block', marginBottom: '0.4rem', fontSize: '0.85rem', fontWeight: 600 }}>
-                        Nama Kolej Vokasional <span style={{ color: '#ef4444' }}>*</span>
+                        {t('settings_org_kv_name')} <span style={{ color: '#ef4444' }}>*</span>
                       </label>
                       <input
                         type="text"
@@ -3798,7 +3791,7 @@ export const DashboardPage: React.FC = () => {
                     </div>
                     <div>
                       <label style={{ display: 'block', marginBottom: '0.4rem', fontSize: '0.85rem', fontWeight: 600 }}>
-                        Nama Bengkel / Jabatan <span style={{ color: '#ef4444' }}>*</span>
+                        {t('settings_org_workshop_name')} <span style={{ color: '#ef4444' }}>*</span>
                       </label>
                       <input
                         type="text"
@@ -3815,7 +3808,7 @@ export const DashboardPage: React.FC = () => {
                   <div className="form-row">
                     <div>
                       <label style={{ display: 'block', marginBottom: '0.4rem', fontSize: '0.85rem', fontWeight: 600 }}>
-                        No. Telefon Pejabat / Bengkel
+                        {t('settings_org_phone')}
                       </label>
                       <input
                         type="text"
@@ -3828,7 +3821,7 @@ export const DashboardPage: React.FC = () => {
                     </div>
                     <div>
                       <label style={{ display: 'block', marginBottom: '0.4rem', fontSize: '0.85rem', fontWeight: 600 }}>
-                        E-mel Rasmi Bengkel / Stor
+                        {t('settings_org_email')}
                       </label>
                       <input
                         type="email"
@@ -3843,7 +3836,7 @@ export const DashboardPage: React.FC = () => {
 
                   <div>
                     <label style={{ display: 'block', marginBottom: '0.4rem', fontSize: '0.85rem', fontWeight: 600 }}>
-                      Alamat Penuh Bengkel / Kolej
+                      {t('settings_org_address')}
                     </label>
                     <textarea
                       rows={3}
@@ -3863,7 +3856,7 @@ export const DashboardPage: React.FC = () => {
                     className="btn btn-primary"
                     style={{ display: 'inline-flex', alignItems: 'center', gap: '0.5rem', padding: '0.65rem 1.5rem', fontWeight: 600 }}
                   >
-                    <span>💾</span> Simpan Tetapan Organisasi
+                    <span>💾</span> {t('settings_save_org')}
                   </button>
                 </div>
               </form>
@@ -3925,7 +3918,7 @@ export const DashboardPage: React.FC = () => {
                   gap: '1.25rem'
                 }}>
                   <h4 style={{ margin: 0, fontSize: '1.05rem', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                    <span>👤</span> Profil Pengguna
+                    <span>👤</span> {t('settings_profile_title')}
                   </h4>
 
                   {/* Avatar Upload */}
@@ -3956,7 +3949,7 @@ export const DashboardPage: React.FC = () => {
                     </div>
                     <div style={{ flexGrow: 1, minWidth: '220px' }}>
                       <p style={{ margin: '0 0 0.6rem 0', fontSize: '0.85rem', color: 'var(--text-secondary)' }}>
-                        Pilih gambar profil peribadi anda (Format: PNG, JPG, WEBP • Maksimum: 2MB).
+                        {t('settings_profile_avatar_desc')}
                       </p>
                       <div style={{ display: 'flex', gap: '0.75rem', flexWrap: 'wrap', alignItems: 'center' }}>
                         <label
@@ -3970,7 +3963,7 @@ export const DashboardPage: React.FC = () => {
                             padding: '0.45rem 0.9rem'
                           }}
                         >
-                          <span>📷</span> Muat Naik Gambar Profil
+                          <span>📷</span> {t('settings_profile_avatar_upload')}
                           <input
                             type="file"
                             accept="image/png,image/jpeg,image/webp"
@@ -4008,7 +4001,7 @@ export const DashboardPage: React.FC = () => {
                               padding: '0.45rem 0.9rem'
                             }}
                           >
-                            Padam Gambar
+                            {t('settings_profile_avatar_delete')}
                           </button>
                         )}
                       </div>
@@ -4018,7 +4011,7 @@ export const DashboardPage: React.FC = () => {
                   <div className="form-row">
                     <div>
                       <label style={{ display: 'block', marginBottom: '0.4rem', fontSize: '0.85rem', fontWeight: 600 }}>
-                        Nama Penuh <span style={{ color: '#ef4444' }}>*</span>
+                        {t('settings_profile_name')} <span style={{ color: '#ef4444' }}>*</span>
                       </label>
                       <input
                         type="text"
@@ -4031,12 +4024,12 @@ export const DashboardPage: React.FC = () => {
                     </div>
                     <div>
                       <label style={{ display: 'block', marginBottom: '0.4rem', fontSize: '0.85rem', fontWeight: 600 }}>
-                        Peranan / Role (Read-only)
+                        {t('settings_profile_role_ro')}
                       </label>
                       <input
                         type="text"
                         disabled
-                        value={user.role}
+                        value={translateRole(lang, user.role)}
                         className="input-field"
                         style={{ width: '100%', boxSizing: 'border-box', opacity: 0.7, cursor: 'not-allowed', background: 'rgba(255,255,255,0.05)' }}
                       />
@@ -4045,7 +4038,7 @@ export const DashboardPage: React.FC = () => {
 
                   <div>
                     <label style={{ display: 'block', marginBottom: '0.4rem', fontSize: '0.85rem', fontWeight: 600 }}>
-                      Bengkel Berdaftar (Read-only)
+                      {t('settings_profile_workshop_ro')}
                     </label>
                     <input
                       type="text"
@@ -4069,17 +4062,17 @@ export const DashboardPage: React.FC = () => {
                 }}>
                   <div>
                     <h4 style={{ margin: '0 0 0.35rem 0', fontSize: '1.05rem', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                      <span>🔒</span> Keselamatan & Kemaskini PIN 4-Digit
+                      <span>🔒</span> {t('settings_security_title')}
                     </h4>
                     <p style={{ margin: 0, fontSize: '0.82rem', color: 'var(--text-secondary)' }}>
-                      Untuk menukar PIN akses 4-digit anda, sila isi semua medan di bawah. Biarkan kosong jika tidak mahu mengubah PIN semasa.
+                      {t('settings_security_desc')}
                     </p>
                   </div>
 
                   <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '1rem' }}>
                     <div>
                       <label style={{ display: 'block', marginBottom: '0.4rem', fontSize: '0.85rem', fontWeight: 600 }}>
-                        PIN 4-Digit Semasa
+                        {t('settings_pin_current')}
                       </label>
                       <input
                         type="password"
@@ -4093,7 +4086,7 @@ export const DashboardPage: React.FC = () => {
                     </div>
                     <div>
                       <label style={{ display: 'block', marginBottom: '0.4rem', fontSize: '0.85rem', fontWeight: 600 }}>
-                        PIN 4-Digit Baharu
+                        {t('settings_pin_new')}
                       </label>
                       <input
                         type="password"
@@ -4107,7 +4100,7 @@ export const DashboardPage: React.FC = () => {
                     </div>
                     <div>
                       <label style={{ display: 'block', marginBottom: '0.4rem', fontSize: '0.85rem', fontWeight: 600 }}>
-                        Pengesahan PIN Baharu
+                        {t('settings_pin_confirm')}
                       </label>
                       <input
                         type="password"
@@ -4129,7 +4122,7 @@ export const DashboardPage: React.FC = () => {
                     className="btn btn-primary"
                     style={{ display: 'inline-flex', alignItems: 'center', gap: '0.5rem', padding: '0.65rem 1.5rem', fontWeight: 600 }}
                   >
-                    <span>🔒</span> Kemaskini Profil & PIN
+                    <span>🔒</span> {t('settings_profile_save')}
                   </button>
                 </div>
               </form>
