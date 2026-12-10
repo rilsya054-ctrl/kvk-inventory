@@ -2327,14 +2327,26 @@ export const DashboardPage: React.FC = () => {
                       <tbody>
                         {activeBorrows.map((loan) => {
                           const itemUnit = items.find(i => i.id === loan.itemId)?.unit || 'unit';
+                          const todayStr = new Date().toISOString().split('T')[0];
+                          const isOverdue = loan.kategori === 'peralatan' && loan.tarikhJangkaPulang && loan.tarikhJangkaPulang < todayStr;
                           return (
                             <tr key={loan.id}>
-                              <td data-label="Peminjam" style={{ fontWeight: 600 }}>{loan.borrowerName} ({loan.borrowerRole})</td>
+                              <td data-label="Peminjam" style={{ fontWeight: 600 }}>{loan.borrowerName} ({translateRole(lang, loan.borrowerRole)})</td>
                               <td data-label="Peralatan">{loan.itemName}</td>
                               <td data-label="Kuantiti">{loan.quantity} {itemUnit}</td>
-                              <td data-label="Tarikh Pinjam">{loan.dateBorrowed}</td>
+                              <td data-label="Tarikh Pinjam">{formatDisplayTimestamp(lang, loan.dateBorrowed)}</td>
                               <td data-label="Target Pulang" style={{ color: 'var(--warning)', fontWeight: 500 }}>{loan.tarikhJangkaPulang || '-'}</td>
-                              <td data-label="Status"><span className="status-badge approved">Diluluskan</span></td>
+                              <td data-label="Status">
+                                {isOverdue ? (
+                                  <span className="status-badge rejected" style={{ textTransform: 'uppercase' }}>
+                                    {t('hist_status_overdue')}
+                                  </span>
+                                ) : (
+                                  <span className="status-badge approved" style={{ textTransform: 'uppercase' }}>
+                                    {t('hist_status_approved')}
+                                  </span>
+                                )}
+                              </td>
                               <td data-label="Tindakan" style={{ textAlign: 'right' }}>
                                 {(user.role === 'Ketua Bengkel' || user.role === 'PIC') ? (
                                   <button
@@ -2343,11 +2355,11 @@ export const DashboardPage: React.FC = () => {
                                     className="btn btn-secondary"
                                     style={{ padding: '0.4rem 0.8rem', fontSize: '0.85rem', borderColor: 'var(--primary)', color: '#a5b4fc' }}
                                   >
-                                    ↩ Pulangkan
+                                    ↩ {t('btn_return')}
                                   </button>
                                 ) : (
                                   <span style={{ fontSize: '0.82rem', color: 'var(--text-muted)', fontStyle: 'italic' }}>
-                                    Serah di kaunter stor
+                                    {t('dash_handover_counter')}
                                   </span>
                                 )}
                               </td>
@@ -4878,19 +4890,19 @@ export const DashboardPage: React.FC = () => {
                   gap: '0.35rem',
                 }}>
                   <div style={{ fontSize: '0.82rem', color: 'var(--text-secondary)' }}>
-                    Peminjam: <strong style={{ color: 'var(--text-primary)' }}>{returnModalTx.borrowerName}</strong> ({returnModalTx.borrowerRole})
+                    {t('borrow_card_borrower')} <strong style={{ color: 'var(--text-primary)' }}>{returnModalTx.borrowerName}</strong> ({translateRole(lang, returnModalTx.borrowerRole)})
                   </div>
                   <div style={{ fontSize: '0.95rem', fontWeight: 700, color: 'var(--text-primary)' }}>
                     {returnModalTx.itemName}
                   </div>
                   <div style={{ fontSize: '0.84rem', color: 'var(--text-secondary)' }}>
-                    Kuantiti Belum Pulang: <strong style={{ color: 'var(--warning)' }}>{returnModalTx.quantity} {returnItemUnit}</strong>
+                    {t('return_modal_unreturned')} <strong style={{ color: 'var(--warning)' }}>{returnModalTx.quantity} {returnItemUnit}</strong>
                   </div>
                 </div>
 
                 <div className="form-group" style={{ marginBottom: 0 }}>
                   <label htmlFor="return-qty-input">
-                    Kuantiti Dipulangkan Sekarang ({returnItemUnit}) *
+                    {t('return_modal_qty_now')} ({returnItemUnit}) *
                   </label>
                   <NumberInput
                     id="return-qty-input"
@@ -4911,20 +4923,20 @@ export const DashboardPage: React.FC = () => {
                       color: '#fbbf24',
                       fontSize: '0.78rem',
                     }}>
-                      ℹ️ Pulangan separa: baki belum pulang akan kekal sebanyak <strong>{remainingAfter} {returnItemUnit}</strong>.
+                      ℹ️ {t('return_modal_partial_info', { remaining: remainingAfter, unit: returnItemUnit })}
                     </div>
                   )}
                 </div>
 
                 <div className="form-group" style={{ marginBottom: 0 }}>
                   <label htmlFor="return-note-input">
-                    Catatan Keadaan Barang (Pilihan)
+                    {t('return_modal_notes_label')}
                   </label>
                   <input
                     id="return-note-input"
                     type="text"
                     className="input-field"
-                    placeholder="Contoh: Baik, Rosak 1 unit"
+                    placeholder={t('return_modal_notes_placeholder')}
                     value={returnNoteInput}
                     onChange={(e) => setReturnNoteInput(e.target.value)}
                   />

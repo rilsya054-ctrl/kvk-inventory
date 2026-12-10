@@ -447,6 +447,11 @@ export const translations = {
     delete_reason_other_label: 'Nyatakan Sebab Pemadaman *',
     delete_reason_placeholder: 'Taip sebab pemadaman secara terperinci...',
     return_modal_title: 'Pengesahan Pemulangan Barang',
+    return_modal_unreturned: 'Kuantiti Belum Pulang:',
+    return_modal_qty_now: 'Kuantiti Dipulangkan Sekarang',
+    return_modal_partial_info: 'Pulangan separa: baki belum pulang akan kekal sebanyak {remaining} {unit}.',
+    return_modal_notes_label: 'Catatan Keadaan Barang (Pilihan)',
+    return_modal_notes_placeholder: 'Contoh: Baik, Rosak 1 unit',
 
     // Transfer & Excel Import Modals
     transfer_title: 'Pindah Stok Inter-Stor',
@@ -828,6 +833,11 @@ export const translations = {
     delete_reason_other_label: 'Specify Deletion Reason *',
     delete_reason_placeholder: 'Type specific deletion reason...',
     return_modal_title: 'Confirm Item Return',
+    return_modal_unreturned: 'Unreturned Quantity:',
+    return_modal_qty_now: 'Quantity Returned Now',
+    return_modal_partial_info: 'Partial return: remaining unreturned balance will stay at {remaining} {unit}.',
+    return_modal_notes_label: 'Item Condition Notes (Optional)',
+    return_modal_notes_placeholder: 'e.g. Good condition, 1 unit damaged',
 
     // Transfer & Excel Import Modals
     transfer_title: 'Inter-Store Stock Transfer',
