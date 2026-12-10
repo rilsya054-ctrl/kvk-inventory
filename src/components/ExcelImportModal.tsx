@@ -1,5 +1,4 @@
 import React, { useState, useCallback, useRef, useMemo } from 'react';
-import * as XLSX from 'xlsx';
 import { useInventory } from '../context/InventoryContext';
 import { STOR_INDUK, type InventoryItem } from '../types';
 import { getWorkshopCategories } from './WorkshopCategoryManager';
@@ -242,7 +241,8 @@ const resolveHeaderField = (header: string): TargetField | null => {
 
 // ─── Template Download ────────────────────────────────────────────────────────
 
-const downloadTemplate = () => {
+const downloadTemplate = async () => {
+  const XLSX = await import('xlsx');
   const ws = XLSX.utils.aoa_to_sheet([TEMPLATE_HEADERS, ...TEMPLATE_SAMPLE_ROWS]);
 
   // Column widths: 7 Lajur Rasmi (BIL hingga STATUS)
@@ -396,8 +396,9 @@ export const ExcelImportModal: React.FC<ExcelImportModalProps> = ({ onClose }) =
     setSavedCount(null);
 
     const reader = new FileReader();
-    reader.onload = (e) => {
+    reader.onload = async (e) => {
       try {
+        const XLSX = await import('xlsx');
         const data = new Uint8Array(e.target!.result as ArrayBuffer);
         const workbook = XLSX.read(data, { type: 'array' });
         const sheetName = workbook.SheetNames[0];

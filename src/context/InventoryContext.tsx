@@ -2,6 +2,7 @@
 import type { User, InventoryItem, Transaction, Notification, UserRole, WorkshopType, AuditLog, AuditLogType, PendingTransfer, UserAccount, OrganizationSettings } from '../types';
 import { WORKSHOP_STORES, STOR_INDUK, defaultOrgSettings } from '../types';
 import { supabase, isSupabaseConfigured } from '../lib/supabase';
+import { ToastContainer, type ToastItem, type ToastType } from '../components/ToastContainer';
 import {
   ensureSupabaseSession,
   fetchLoginProfilesFromSupabase,
@@ -65,6 +66,7 @@ interface InventoryContextType {
   rejectTransfer: (transferId: string) => void;
   theme: 'dark' | 'light';
   toggleTheme: () => void;
+  showToast: (message: string, type?: ToastType) => void;
 }
 
 const InventoryContext = createContext<InventoryContextType | undefined>(undefined);
@@ -110,6 +112,21 @@ export const InventoryProvider: React.FC<{ children: React.ReactNode }> = ({ chi
 
   const [isSyncing, setIsSyncing] = useState<boolean>(isSupabaseConfigured);
   const [pendingGoogleUser, setPendingGoogleUser] = useState<PendingGoogleUser | null>(null);
+  const [toasts, setToasts] = useState<ToastItem[]>([]);
+
+  const dismissToast = useCallback((id: string) => {
+    setToasts(prev => prev.filter(t => t.id !== id));
+  }, []);
+
+  const showToast = useCallback((message: string, type: ToastType = 'info') => {
+    const id = typeof crypto !== 'undefined' && crypto.randomUUID
+      ? crypto.randomUUID()
+      : `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+    setToasts(prev => [...prev.slice(-3), { id, message, type }]);
+    setTimeout(() => {
+      setToasts(prev => prev.filter(t => t.id !== id));
+    }, 3500);
+  }, []);
 
   // Theme state: 'dark' (Mod Malam) | 'light' (Mod Pagi)
   const [theme, setTheme] = useState<'dark' | 'light'>(() => {
@@ -135,9 +152,14 @@ export const InventoryProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     setTheme(prev => (prev === 'light' ? 'dark' : 'light'));
   };
 
-  // Fetch & synchronize all cloud data from Supabase
-  const syncAllFromSupabase = useCallback(async () => {
+  const syncDebounceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const syncResolversRef = useRef<Array<() => void>>([]);
+  const lastFocusSyncRef = useRef<number>(0);
+
+  // Core Supabase fetch execution
+  const executeSyncFromSupabase = useCallback(async () => {
     if (!isSupabaseConfigured) return;
+    lastFocusSyncRef.current = Date.now();
     setIsSyncing(true);
     try {
       // Always fetch safe login profiles via RPC (never queries kv_user_accounts directly before login)
@@ -217,6 +239,26 @@ export const InventoryProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       setIsSyncing(false);
     }
   }, []);
+
+  // Debounced (400ms) cloud sync to prevent concurrent SELECT * bursts during bulk operations
+  const syncAllFromSupabase = useCallback((): Promise<void> => {
+    if (!isSupabaseConfigured) return Promise.resolve();
+    return new Promise<void>((resolve) => {
+      syncResolversRef.current.push(resolve);
+      if (syncDebounceTimerRef.current) {
+        clearTimeout(syncDebounceTimerRef.current);
+      }
+      syncDebounceTimerRef.current = setTimeout(async () => {
+        syncDebounceTimerRef.current = null;
+        const resolvers = syncResolversRef.current.splice(0);
+        try {
+          await executeSyncFromSupabase();
+        } finally {
+          resolvers.forEach((r) => r());
+        }
+      }, 400);
+    });
+  }, [executeSyncFromSupabase]);
 
   const resolveGoogleSession = useCallback(async (session: { user?: { id: string; email?: string; is_anonymous?: boolean; user_metadata?: Record<string, unknown> } } | null) => {
     if (!isSupabaseConfigured) return;
@@ -308,54 +350,79 @@ export const InventoryProvider: React.FC<{ children: React.ReactNode }> = ({ chi
 
     syncAllFromSupabase();
 
+    // Debounced (400ms) realtime table refetch helper
+    const realtimeTimers: Record<string, ReturnType<typeof setTimeout>> = {};
+    const scheduleRealtime = (key: string, fn: () => void) => {
+      if (realtimeTimers[key]) clearTimeout(realtimeTimers[key]);
+      realtimeTimers[key] = setTimeout(fn, 400);
+    };
+
     // Realtime cross-device synchronization
     const channel = supabase
       .channel('kv-inventori-cloud-sync')
       .on('postgres_changes', { event: '*', schema: 'public', table: 'kv_user_accounts' }, () => {
-        fetchLoginProfilesFromSupabase().then(res => {
-          if (res.data) setUserAccounts(res.data);
+        scheduleRealtime('users', () => {
+          fetchLoginProfilesFromSupabase().then(res => {
+            if (res.data) setUserAccounts(res.data);
+          });
         });
       })
       .on('postgres_changes', { event: '*', schema: 'public', table: 'kv_inventory_items' }, () => {
         // Phase 4: RLS enforces workshop isolation at DB level; refetch only returns current user's workshop data.
-        supabase.from('kv_inventory_items').select('*').order('created_at', { ascending: true }).then(({ data }) => {
-          if (data) setItems(data.map(r => mapItemFromDb(r as Record<string, unknown>)));
+        scheduleRealtime('items', () => {
+          supabase.from('kv_inventory_items').select('*').order('created_at', { ascending: true }).then(({ data }) => {
+            if (data) setItems(data.map(r => mapItemFromDb(r as Record<string, unknown>)));
+          });
         });
       })
       .on('postgres_changes', { event: '*', schema: 'public', table: 'kv_transactions' }, () => {
-        supabase.from('kv_transactions').select('*').order('created_at', { ascending: false }).then(({ data }) => {
-          if (data) setTransactions(data.map(r => mapTransactionFromDb(r as Record<string, unknown>)));
+        scheduleRealtime('tx', () => {
+          supabase.from('kv_transactions').select('*').order('created_at', { ascending: false }).then(({ data }) => {
+            if (data) setTransactions(data.map(r => mapTransactionFromDb(r as Record<string, unknown>)));
+          });
         });
       })
       .on('postgres_changes', { event: '*', schema: 'public', table: 'kv_notifications' }, () => {
-        supabase.from('kv_notifications').select('*').order('created_at', { ascending: false }).then(({ data }) => {
-          if (data) setNotifications(data.map(r => mapNotificationFromDb(r as Record<string, unknown>)));
+        scheduleRealtime('notif', () => {
+          supabase.from('kv_notifications').select('*').order('created_at', { ascending: false }).then(({ data }) => {
+            if (data) setNotifications(data.map(r => mapNotificationFromDb(r as Record<string, unknown>)));
+          });
         });
       })
       .on('postgres_changes', { event: '*', schema: 'public', table: 'kv_audit_logs' }, () => {
-        supabase.from('kv_audit_logs').select('*').order('created_at', { ascending: false }).then(({ data }) => {
-          if (data) setAuditLogs(data.map(r => mapAuditLogFromDb(r as Record<string, unknown>)));
+        scheduleRealtime('audit', () => {
+          supabase.from('kv_audit_logs').select('*').order('created_at', { ascending: false }).then(({ data }) => {
+            if (data) setAuditLogs(data.map(r => mapAuditLogFromDb(r as Record<string, unknown>)));
+          });
         });
       })
       .on('postgres_changes', { event: '*', schema: 'public', table: 'kv_pending_transfers' }, () => {
-        supabase.from('kv_pending_transfers').select('*').order('created_at', { ascending: false }).then(({ data }) => {
-          if (data) setPendingTransfers(data.map(r => mapPendingTransferFromDb(r as Record<string, unknown>)));
+        scheduleRealtime('transfers', () => {
+          supabase.from('kv_pending_transfers').select('*').order('created_at', { ascending: false }).then(({ data }) => {
+            if (data) setPendingTransfers(data.map(r => mapPendingTransferFromDb(r as Record<string, unknown>)));
+          });
         });
       })
       .on('postgres_changes', { event: '*', schema: 'public', table: 'kv_organization_settings' }, () => {
-        supabase.from('kv_organization_settings').select('*').eq('id', 'default').maybeSingle().then(({ data }) => {
-          if (data) setOrgSettings(mapOrgSettingsFromDb(data as Record<string, unknown>));
+        scheduleRealtime('org', () => {
+          supabase.from('kv_organization_settings').select('*').eq('id', 'default').maybeSingle().then(({ data }) => {
+            if (data) setOrgSettings(mapOrgSettingsFromDb(data as Record<string, unknown>));
+          });
         });
       })
       .subscribe();
 
     const handleFocus = () => {
+      const now = Date.now();
+      if (now - lastFocusSyncRef.current < 15_000) return;
+      lastFocusSyncRef.current = now;
       syncAllFromSupabase();
     };
     window.addEventListener('focus', handleFocus);
 
     return () => {
       window.removeEventListener('focus', handleFocus);
+      Object.values(realtimeTimers).forEach(t => clearTimeout(t));
       authListener.subscription.unsubscribe();
       supabase.removeChannel(channel);
     };
@@ -999,7 +1066,7 @@ export const InventoryProvider: React.FC<{ children: React.ReactNode }> = ({ chi
         if (error) {
           console.error('[Supabase] Item insert error:', error.message);
           setItems(prev => prev.filter(i => i.id !== newItem.id));
-          alert(`Gagal menyimpan barang ke pangkalan data: ${error.message}`);
+          showToast(`Gagal menyimpan barang ke pangkalan data: ${error.message}`, 'error');
         }
       });
     }
@@ -1031,7 +1098,7 @@ export const InventoryProvider: React.FC<{ children: React.ReactNode }> = ({ chi
             } else {
               syncAllFromSupabase();
             }
-            alert(`Gagal mengemaskini barang di pangkalan data: ${error.message}`);
+            showToast(`Gagal mengemaskini barang di pangkalan data: ${error.message}`, 'error');
           }
         });
     }
@@ -1070,7 +1137,7 @@ export const InventoryProvider: React.FC<{ children: React.ReactNode }> = ({ chi
           if (error) {
             console.error('[Supabase] Item delete error:', error.message);
             setItems(prev => [...prev, itemToDelete]);
-            alert(`Gagal memadam barang di pangkalan data: ${error.message}`);
+            showToast(`Gagal memadam barang di pangkalan data: ${error.message}`, 'error');
           }
         });
     }
@@ -1113,7 +1180,7 @@ export const InventoryProvider: React.FC<{ children: React.ReactNode }> = ({ chi
         if (error) {
           console.error('[Supabase] Transaction insert error:', error.message);
           setTransactions(prev => prev.filter(t => t.id !== newTransaction.id));
-          alert(`Gagal menghantar permohonan ke pangkalan data: ${error.message}`);
+          showToast(`Gagal menghantar permohonan ke pangkalan data: ${error.message}`, 'error');
         }
       });
     }
@@ -1135,12 +1202,12 @@ export const InventoryProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     // Check inventory quantity
     const item = items.find(i => i.id === transaction.itemId);
     if (!item) {
-      alert('Ralat: Barang tidak dijumpai dalam stor.');
+      showToast('Ralat: Barang tidak dijumpai dalam stor.', 'error');
       return;
     }
 
     if (item.quantity < transaction.quantity) {
-      alert('Ralat: Kuantiti barang dalam stor tidak mencukupi untuk kelulusan.');
+      showToast('Ralat: Kuantiti barang dalam stor tidak mencukupi untuk kelulusan.', 'error');
       return;
     }
 
@@ -1553,7 +1620,7 @@ export const InventoryProvider: React.FC<{ children: React.ReactNode }> = ({ chi
         if (error) {
           console.error('[Supabase] Pending transfer insert error:', error.message);
           setPendingTransfers(prev => prev.filter(t => t.id !== transfer.id));
-          alert(`Gagal menghantar permohonan pindahan: ${error.message}`);
+          showToast(`Gagal menghantar permohonan pindahan: ${error.message}`, 'error');
         }
       });
     }
@@ -1720,9 +1787,11 @@ export const InventoryProvider: React.FC<{ children: React.ReactNode }> = ({ chi
         rejectTransfer,
         theme,
         toggleTheme,
+        showToast,
       }}
     >
       {children}
+      <ToastContainer toasts={toasts} onDismiss={dismissToast} />
     </InventoryContext.Provider>
   );
 };

@@ -1,7 +1,4 @@
 import React, { useState, useEffect } from 'react';
-import * as XLSX from 'xlsx';
-import jsPDF from 'jspdf';
-import autoTable from 'jspdf-autotable';
 import { useInventory } from '../context/InventoryContext';
 import type { InventoryItem, Transaction, UserAccount } from '../types';
 import { STOR_INDUK } from '../types';
@@ -109,6 +106,7 @@ export const DashboardPage: React.FC = () => {
     updateUserProfile,
     theme,
     toggleTheme,
+    showToast,
   } = useInventory();
 
   const [activeTab, setActiveTab] = useState<TabType>('dashboard');
@@ -227,6 +225,8 @@ export const DashboardPage: React.FC = () => {
   const [returnModalTx, setReturnModalTx] = useState<Transaction | null>(null);
   const [returnQtyInput, setReturnQtyInput] = useState<number | ''>(1);
   const [returnNoteInput, setReturnNoteInput] = useState('');
+  const [deleteModalItem, setDeleteModalItem] = useState<InventoryItem | null>(null);
+  const [deleteReasonInput, setDeleteReasonInput] = useState('');
 
   const handleOpenReturnModal = (loan: Transaction) => {
     setReturnModalTx(loan);
@@ -238,13 +238,24 @@ export const DashboardPage: React.FC = () => {
     e.preventDefault();
     if (!returnModalTx || isSubmitting) return;
     if (returnQtyInput === '' || Number(returnQtyInput) < 1 || Number(returnQtyInput) > returnModalTx.quantity) {
-      alert(`Sila masukkan kuantiti pulangan antara 1 hingga ${returnModalTx.quantity}.`);
+      showToast(`Sila masukkan kuantiti pulangan antara 1 hingga ${returnModalTx.quantity}.`, 'error');
       return;
     }
     setIsSubmitting(true);
     returnItems(returnModalTx.id, Number(returnQtyInput), returnNoteInput);
     setReturnModalTx(null);
     setReturnNoteInput('');
+    setTimeout(() => setIsSubmitting(false), 600);
+  };
+
+  const handleConfirmDeleteSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!deleteModalItem || isSubmitting) return;
+    setIsSubmitting(true);
+    deleteItem(deleteModalItem.id, deleteReasonInput.trim() || undefined);
+    showToast(`Barang "${deleteModalItem.name}" telah dipadam.`, 'info');
+    setDeleteModalItem(null);
+    setDeleteReasonInput('');
     setTimeout(() => setIsSubmitting(false), 600);
   };
 
@@ -482,16 +493,16 @@ export const DashboardPage: React.FC = () => {
     e.preventDefault();
     if (isSubmitting) return;
     if (!itemName.trim()) {
-      alert('Sila isi Nama Barang.');
+      showToast('Sila isi Nama Barang.', 'error');
       return;
     }
     if (itemQty === '' || itemQty <= 0) {
-      alert('Sila isi kuantiti mula yang sah.');
+      showToast('Sila isi kuantiti mula yang sah.', 'error');
       return;
     }
     const finalLocation = isNewRack ? newRackName.trim() : itemLocation;
     if (!finalLocation) {
-      alert('Sila tentukan kedudukan rak.');
+      showToast('Sila tentukan kedudukan rak.', 'error');
       return;
     }
     // Auto-build SKU from kategori prefix in background
@@ -543,13 +554,13 @@ export const DashboardPage: React.FC = () => {
     if (!selectedItem || isSubmitting) return;
     if (!itemName.trim()) return;
     if (itemQty === '' || itemQty < 0) {
-      alert('Sila isi kuantiti baki yang sah.');
+      showToast('Sila isi kuantiti baki yang sah.', 'error');
       return;
     }
 
     const finalLocation = isNewRack ? newRackName.trim() : itemLocation;
     if (!finalLocation) {
-      alert('Sila tentukan kedudukan rak.');
+      showToast('Sila tentukan kedudukan rak.', 'error');
       return;
     }
 
@@ -579,13 +590,14 @@ export const DashboardPage: React.FC = () => {
   };
 
   const handleDeleteItem = (id: string) => {
-    const itemName = items.find(i => i.id === id)?.name || 'barang ini';
-    const catatan = window.prompt(`Adakah anda pasti mahu memadam "${itemName}"?\n\nMasukkan sebab pemadaman (pilihan):`);
-    if (catatan === null) return; // user clicked Cancel
-    deleteItem(id, catatan.trim() || undefined);
+    const target = items.find(i => i.id === id);
+    if (!target) return;
+    setDeleteModalItem(target);
+    setDeleteReasonInput('');
   };
 
-  const handleExportExcel = () => {
+  const handleExportExcel = async () => {
+    const XLSX = await import('xlsx');
     const rows = searchedItems.map((item, index) => {
       const skuPrefix = item.sku.split('-')[0].toUpperCase();
       const kategoriCode = skuPrefix || (item.kategori === 'peralatan' ? 'AT' : 'AK');
@@ -624,12 +636,16 @@ export const DashboardPage: React.FC = () => {
     XLSX.writeFile(workbook, `Laporan_Inventori_KV_${todayStr}.xlsx`);
   };
 
-  const handleExportPDF = () => {
+  const handleExportPDF = async () => {
     if (searchedItems.length === 0) {
-      alert('Tiada data inventori untuk dieksport berdasarkan penapis semasa.');
+      showToast('Tiada data inventori untuk dieksport berdasarkan penapis semasa.', 'info');
       return;
     }
 
+    const [{ default: jsPDF }, { default: autoTable }] = await Promise.all([
+      import('jspdf'),
+      import('jspdf-autotable'),
+    ]);
     const doc = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a4' });
     const totalPagesExp = '{total_pages_count_string}';
     const today = new Date();
@@ -794,7 +810,7 @@ export const DashboardPage: React.FC = () => {
   const handleQuickBorrow = () => {
     const available = filteredItems.filter(i => i.quantity > 0);
     if (available.length === 0) {
-      alert('Tiada barang dengan baki stok sedia ada untuk dipinjam atau diambil.');
+      showToast('Tiada barang dengan baki stok sedia ada untuk dipinjam atau diambil.', 'info');
       return;
     }
     handleOpenBorrowModal(available[0]);
@@ -805,27 +821,27 @@ export const DashboardPage: React.FC = () => {
     if (!selectedItem) return;
     const qty = Number(borrowQty);
     if (isNaN(qty) || qty <= 0) {
-      alert('Kuantiti tidak sah.');
+      showToast('Kuantiti tidak sah.', 'error');
       return;
     }
     if (qty > selectedItem.quantity) {
-      alert('Kuantiti dipinta melebihi baki stok sedia ada.');
+      showToast('Kuantiti dipinta melebihi baki stok sedia ada.', 'error');
       return;
     }
     if (!borrowPurpose.trim()) {
-      alert('Sila nyatakan tujuan.');
+      showToast('Sila nyatakan tujuan.', 'error');
       return;
     }
     if (!borrowStartDate) {
-      alert(selectedItem.kategori === 'peralatan' ? 'Sila tentukan tarikh mahu pinjam.' : 'Sila tentukan tarikh mahu pakai.');
+      showToast(selectedItem.kategori === 'peralatan' ? 'Sila tentukan tarikh mahu pinjam.' : 'Sila tentukan tarikh mahu pakai.', 'error');
       return;
     }
     if (selectedItem.kategori === 'peralatan' && !borrowReturnDate) {
-      alert('Sila tentukan tarikh jangka pulang.');
+      showToast('Sila tentukan tarikh jangka pulang.', 'error');
       return;
     }
     if (selectedItem.kategori === 'peralatan' && borrowStartDate && borrowReturnDate < borrowStartDate) {
-      alert('Tarikh jangka pulang tidak boleh lebih awal daripada tarikh mahu pinjam.');
+      showToast('Tarikh jangka pulang tidak boleh lebih awal daripada tarikh mahu pinjam.', 'error');
       return;
     }
     if (isSubmitting) return;
@@ -3455,7 +3471,7 @@ export const DashboardPage: React.FC = () => {
                                     className="btn btn-secondary"
                                     onClick={() => {
                                       if (isCurrentLoggedInUser) {
-                                        alert('Anda tidak boleh memadam akaun diri sendiri yang sedang digunakan!');
+                                        showToast('Anda tidak boleh memadam akaun diri sendiri yang sedang digunakan!', 'error');
                                         return;
                                       }
                                       if (window.confirm(`Adakah anda pasti mahu memadam akaun ${member.name}?`)) {
@@ -3566,11 +3582,11 @@ export const DashboardPage: React.FC = () => {
                 onSubmit={(e) => {
                   e.preventDefault();
                   if (!orgKvName.trim()) {
-                    alert('Sila masukkan Nama Kolej Vokasional.');
+                    showToast('Sila masukkan Nama Kolej Vokasional.', 'error');
                     return;
                   }
                   if (!orgWorkshopName.trim()) {
-                    alert('Sila masukkan Nama Bengkel / Jabatan.');
+                    showToast('Sila masukkan Nama Bengkel / Jabatan.', 'error');
                     return;
                   }
                   updateOrgSettings({
@@ -3581,7 +3597,7 @@ export const DashboardPage: React.FC = () => {
                     email: orgEmail.trim(),
                     logoUrl: orgLogoUrl,
                   });
-                  alert('Tetapan Organisasi Berjaya Disimpan!');
+                  showToast('Tetapan Organisasi Berjaya Disimpan!', 'success');
                 }}
                 style={{ display: 'flex', flexDirection: 'column', gap: '2rem', maxWidth: '820px' }}
               >
@@ -3643,11 +3659,11 @@ export const DashboardPage: React.FC = () => {
                               const file = e.target.files?.[0];
                               if (!file) return;
                               if (!file.type.startsWith('image/')) {
-                                alert('Sila pilih fail imej yang sah (PNG, JPG, atau WEBP).');
+                                showToast('Sila pilih fail imej yang sah (PNG, JPG, atau WEBP).', 'error');
                                 return;
                               }
                               if (file.size > 3 * 1024 * 1024) {
-                                alert('Saiz fail imej melebihi had 3MB. Sila pilih fail yang lebih kecil.');
+                                showToast('Saiz fail imej melebihi had 3MB. Sila pilih fail yang lebih kecil.', 'error');
                                 return;
                               }
                               const reader = new FileReader();
@@ -3788,7 +3804,7 @@ export const DashboardPage: React.FC = () => {
                 onSubmit={async (e) => {
                   e.preventDefault();
                   if (!profileName.trim()) {
-                    alert('Sila masukkan nama penuh anda.');
+                    showToast('Sila masukkan nama penuh anda.', 'error');
                     return;
                   }
 
@@ -3796,15 +3812,15 @@ export const DashboardPage: React.FC = () => {
                   const hasPinInput = profileCurrentPin || profileNewPin || profileConfirmPin;
                   if (hasPinInput) {
                     if (!profileCurrentPin || !/^\d{4}$/.test(profileCurrentPin)) {
-                      alert('Sila masukkan PIN 4-digit semasa anda untuk pengesahan keselamatan.');
+                      showToast('Sila masukkan PIN 4-digit semasa anda untuk pengesahan keselamatan.', 'error');
                       return;
                     }
                     if (!/^\d{4}$/.test(profileNewPin)) {
-                      alert('PIN baharu mestilah tepat 4 digit angka nombor!');
+                      showToast('PIN baharu mestilah tepat 4 digit angka nombor!', 'error');
                       return;
                     }
                     if (profileNewPin !== profileConfirmPin) {
-                      alert('Pengesahan PIN baharu tidak sepadan dengan PIN baharu!');
+                      showToast('Pengesahan PIN baharu tidak sepadan dengan PIN baharu!', 'error');
                       return;
                     }
                   }
@@ -3816,11 +3832,11 @@ export const DashboardPage: React.FC = () => {
                     profileCurrentPin || undefined
                   );
                   if (!res.success) {
-                    alert(res.message || 'Ralat mengemaskini profil.');
+                    showToast(res.message || 'Ralat mengemaskini profil.', 'error');
                     return;
                   }
 
-                  alert('Profil Berjaya Dikemaskini!');
+                  showToast('Profil Berjaya Dikemaskini!', 'success');
                   setProfileCurrentPin('');
                   setProfileNewPin('');
                   setProfileConfirmPin('');
@@ -3892,11 +3908,11 @@ export const DashboardPage: React.FC = () => {
                               const file = e.target.files?.[0];
                               if (!file) return;
                               if (!file.type.startsWith('image/')) {
-                                alert('Sila pilih fail imej yang sah.');
+                                showToast('Sila pilih fail imej yang sah.', 'error');
                                 return;
                               }
                               if (file.size > 2 * 1024 * 1024) {
-                                alert('Saiz fail gambar melebihi had 2MB.');
+                                showToast('Saiz fail gambar melebihi had 2MB.', 'error');
                                 return;
                               }
                               const reader = new FileReader();
@@ -4073,7 +4089,7 @@ export const DashboardPage: React.FC = () => {
 
         const handleAddStockToExisting = (targetItem: InventoryItem) => {
           if (itemQty === '' || Number(itemQty) <= 0) {
-            alert('Sila isi kuantiti mula yang sah untuk ditambah ke stok sedia ada.');
+            showToast('Sila isi kuantiti mula yang sah untuk ditambah ke stok sedia ada.', 'error');
             return;
           }
           const qtyToAdd = Number(itemQty);
@@ -4850,6 +4866,62 @@ export const DashboardPage: React.FC = () => {
         );
       })()}
 
+      {/* Delete Item Confirmation Modal */}
+      {deleteModalItem && (
+        <div className="modal-overlay" onClick={() => setDeleteModalItem(null)}>
+          <div className="modal-content glass-panel" onClick={e => e.stopPropagation()} style={{ maxWidth: '460px' }}>
+            <div className="modal-header">
+              <h3 style={{ color: '#f87171' }}>🗑️ Sahkan Pemadaman Barang</h3>
+              <button className="btn-close" onClick={() => setDeleteModalItem(null)}>&times;</button>
+            </div>
+            <form onSubmit={handleConfirmDeleteSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+              <div style={{
+                background: 'rgba(239, 68, 68, 0.08)',
+                border: '1px solid rgba(239, 68, 68, 0.25)',
+                borderRadius: 'var(--radius-md)',
+                padding: '0.9rem 1rem',
+                fontSize: '0.88rem',
+                lineHeight: 1.5,
+              }}>
+                Adakah anda pasti mahu memadam <strong style={{ color: 'var(--text-primary)' }}>{deleteModalItem.name}</strong> daripada <strong>{deleteModalItem.store}</strong>?
+                <div style={{ fontSize: '0.8rem', color: 'var(--text-secondary)', marginTop: '0.3rem' }}>
+                  Baki semasa: <strong>{deleteModalItem.quantity} {deleteModalItem.unit}</strong> &middot; Tindakan ini direkodkan dalam log audit.
+                </div>
+              </div>
+
+              <div className="form-group" style={{ marginBottom: 0 }}>
+                <label htmlFor="delete-reason-input">Sebab Pemadaman (Pilihan)</label>
+                <input
+                  id="delete-reason-input"
+                  type="text"
+                  className="input-field"
+                  placeholder="Contoh: Rosak teruk, dilupuskan, atau rekod pendua"
+                  value={deleteReasonInput}
+                  onChange={(e) => setDeleteReasonInput(e.target.value)}
+                />
+              </div>
+
+              <div className="modal-footer">
+                <button type="button" className="btn btn-secondary" onClick={() => setDeleteModalItem(null)}>
+                  Batal
+                </button>
+                <button
+                  type="submit"
+                  disabled={isSubmitting}
+                  className="btn"
+                  style={{
+                    background: 'linear-gradient(135deg, #dc2626, #b91c1c)',
+                    color: '#fff',
+                  }}
+                >
+                  {isSubmitting ? 'Memproses...' : '🗑️ Padam Barang'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
       {/* Excel Import Modal */}
       {isImportModalOpen && (
         <ExcelImportModal onClose={() => setIsImportModalOpen(false)} />
@@ -4902,18 +4974,18 @@ export const DashboardPage: React.FC = () => {
               onSubmit={async e => {
                 e.preventDefault();
                 if (!newMemberName.trim()) {
-                  alert('Sila masukkan nama penuh ahli!');
+                  showToast('Sila masukkan nama penuh ahli!', 'error');
                   return;
                 }
                 if (!/^\d{4}$/.test(newMemberPin)) {
-                  alert('Sila masukkan tepat 4 digit nombor untuk PIN!');
+                  showToast('Sila masukkan tepat 4 digit nombor untuk PIN!', 'error');
                   return;
                 }
                 const duplicate = userAccounts.some(
                   u => u.name.trim().toLowerCase() === newMemberName.trim().toLowerCase() && u.workshop === user.workshop
                 );
                 if (duplicate) {
-                  alert(`Akaun untuk "${newMemberName.trim()}" telah pun wujud dalam ${user.workshop}!`);
+                  showToast(`Akaun untuk "${newMemberName.trim()}" telah pun wujud dalam ${user.workshop}!`, 'error');
                   return;
                 }
 
@@ -4924,11 +4996,11 @@ export const DashboardPage: React.FC = () => {
                   pin: newMemberPin
                 });
                 if (!res.success) {
-                  alert(res.message || 'Gagal mendaftarkan ahli baharu.');
+                  showToast(res.message || 'Gagal mendaftarkan ahli baharu.', 'error');
                   return;
                 }
 
-                alert(`Ahli baharu "${newMemberName.trim()}" berjaya didaftarkan!`);
+                showToast(`Ahli baharu "${newMemberName.trim()}" berjaya didaftarkan!`, 'success');
                 setIsAddMemberModalOpen(false);
                 setNewMemberName('');
                 setNewMemberPin('1234');
@@ -5050,11 +5122,11 @@ export const DashboardPage: React.FC = () => {
               onSubmit={async e => {
                 e.preventDefault();
                 if (!/^\d{4}$/.test(editMemberPin)) {
-                  alert('Sila masukkan tepat 4 digit nombor untuk PIN baharu!');
+                  showToast('Sila masukkan tepat 4 digit nombor untuk PIN baharu!', 'error');
                   return;
                 }
                 updateUserPin(editingMember.id, editMemberPin);
-                alert(`PIN bagi akaun ${editingMember.name} berjaya dikemaskini!`);
+                showToast(`PIN bagi akaun ${editingMember.name} berjaya dikemaskini!`, 'success');
                 setEditingMember(null);
                 setEditMemberPin('');
               }}
