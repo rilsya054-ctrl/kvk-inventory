@@ -18,6 +18,20 @@ export const translateRole = (lang: Language, role: string): string => {
   }
 };
 
+export const translateStoreName = (lang: Language, storeName: string): string => {
+  if (lang === 'en' && storeName === 'Stor Induk (Semua Stor)') {
+    return 'Main Store (All Stores)';
+  }
+  return storeName;
+};
+
+export const formatDisplayTimestamp = (lang: Language, ts: string): string => {
+  if (!ts || lang === 'ms') return ts;
+  return ts
+    .replace(/\bPTG\b/gi, 'PM')
+    .replace(/\bPG\b/gi, 'AM');
+};
+
 export const translateWorkshop = (lang: Language, workshop: string): string => {
   if (lang === 'ms') return workshop;
   switch (workshop) {
@@ -242,6 +256,18 @@ export const translations = {
     borrow_pending_empty: 'Tiada Permohonan Menunggu Kelulusan',
     borrow_pending_empty_desc: 'Semua permohonan telah diproses sepenuhnya.',
     borrow_your_pending: 'Permohonan Anda Menunggu Kelulusan',
+    lect_catalog_title: 'Permohonan Alatan & Barang Luak',
+    lect_catalog_empty: 'Tiada barang didaftarkan dalam stor ini untuk dipinjam/diambil.',
+    lect_available_stock: 'Baki Stok:',
+    lect_fill_borrow: 'Isi Borang Pinjam',
+    lect_fill_consumable: 'Borang Pengambilan',
+    lect_req_borrow_tag: '🔧 Pinjaman Peralatan',
+    lect_req_consumable_tag: '🧪 Pengambilan Barang Luak',
+    lect_requested_qty: 'Kuantiti dipinta:',
+    lect_borrow_date: 'Tarikh Mahu Pinjam:',
+    lect_usage_date: 'Tarikh Mahu Pakai:',
+    lect_expected_return: 'Target Pulang:',
+    lect_purpose: 'Tujuan:',
     borrow_col_borrower: 'Peminjam',
     borrow_col_equipment: 'Nama Peralatan',
     borrow_col_qty: 'Kuantiti',
@@ -372,11 +398,17 @@ export const translations = {
     modal_borrow_switch: 'Pilih / Tukar Barang:',
     modal_selected_item: 'Item Dipilih:',
     modal_available_stock: 'Baki Stok Sedia Ada:',
+    modal_balance_short: 'Baki:',
+    modal_out_of_stock_tag: '(Habis)',
+    modal_cat_equipment_desc: '🔧 Peralatan (Perlu Pulang)',
+    modal_cat_consumable_desc: '🧪 Barang Luak (Tidak Perlu Pulang)',
     modal_qty_requested: 'Kuantiti yang Diminta',
     modal_borrow_date: 'Tarikh Mahu Pinjam *',
     modal_use_date: 'Tarikh Mahu Pakai *',
     modal_return_date: 'Tarikh Jangka Pulang *',
     modal_purpose_label: 'Tujuan & Kelas/Destinasi *',
+    modal_purpose_eq_placeholder: 'Contoh: Amali pendawaian di Makmal A oleh kelas DVM TPPU.',
+    modal_purpose_con_placeholder: 'Contoh: Untuk kegunaan cetakan kertas amali peperiksaan perniagaan kelas 2 SVM.',
     btn_save: 'Simpan Barang',
     btn_save_changes: 'Simpan Perubahan',
     btn_cancel: 'Batal',
@@ -596,6 +628,18 @@ export const translations = {
     borrow_pending_empty: 'No Requests Pending Approval',
     borrow_pending_empty_desc: 'All requests have been fully processed.',
     borrow_your_pending: 'Your Requests Pending Approval',
+    lect_catalog_title: 'Equipment & Consumable Requests',
+    lect_catalog_empty: 'No items registered in this store to borrow or request.',
+    lect_available_stock: 'Available Stock:',
+    lect_fill_borrow: 'Fill Borrow Form',
+    lect_fill_consumable: 'Request Consumable',
+    lect_req_borrow_tag: '🔧 EQUIPMENT BORROWING',
+    lect_req_consumable_tag: '🧪 CONSUMABLE REQUEST',
+    lect_requested_qty: 'Requested quantity:',
+    lect_borrow_date: 'Borrow Date:',
+    lect_usage_date: 'Usage Date:',
+    lect_expected_return: 'Expected Return:',
+    lect_purpose: 'Purpose:',
     borrow_col_borrower: 'Borrower',
     borrow_col_equipment: 'Equipment Name',
     borrow_col_qty: 'Quantity',
@@ -725,12 +769,18 @@ export const translations = {
     modal_balance_label: 'Balance:',
     modal_borrow_switch: 'Select / Switch Item:',
     modal_selected_item: 'Selected Item:',
-    modal_available_stock: 'Available Stock:',
+    modal_available_stock: 'Current Available Stock:',
+    modal_balance_short: 'Balance:',
+    modal_out_of_stock_tag: '(Out of Stock)',
+    modal_cat_equipment_desc: '🔧 Equipment (Must Return)',
+    modal_cat_consumable_desc: '🧪 Consumable Item (No Return Required)',
     modal_qty_requested: 'Requested Quantity',
     modal_borrow_date: 'Borrow Date *',
     modal_use_date: 'Usage Date *',
     modal_return_date: 'Expected Return Date *',
     modal_purpose_label: 'Purpose & Class/Destination *',
+    modal_purpose_eq_placeholder: 'e.g. Wiring practical in Lab A by DVM TPPU class.',
+    modal_purpose_con_placeholder: 'e.g. For printing practical exam papers for 2 SVM business class.',
     btn_save: 'Save Item',
     btn_save_changes: 'Save Changes',
     btn_cancel: 'Cancel',

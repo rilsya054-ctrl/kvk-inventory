@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useInventory } from '../context/InventoryContext';
 import { useLanguage } from '../context/LanguageContext';
-import { translateRole, translateNotificationMessage } from '../utils/i18n';
+import { translateRole, translateNotificationMessage, translateStoreName, formatDisplayTimestamp } from '../utils/i18n';
 import { LanguageToggle } from './LanguageToggle';
 import type { InventoryItem, Transaction, UserAccount } from '../types';
 import { STOR_INDUK } from '../types';
@@ -1212,13 +1212,13 @@ export const DashboardPage: React.FC = () => {
                   ? `${t('header_members')} - ${user.workshop}`
                   : t('header_settings')}
               </h2>
-              <p>{user.workshop} / {user.selectedStore}</p>
+              <p>{user.workshop} / {translateStoreName(lang, user.selectedStore)}</p>
             </div>
           </div>
           <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', flexWrap: 'wrap' }}>
             <div className="store-indicator">
               <div className="store-indicator-dot"></div>
-              <span className="store-indicator-text">{user.selectedStore}</span>
+              <span className="store-indicator-text">{translateStoreName(lang, user.selectedStore)}</span>
               <button id="change-store-btn" onClick={() => selectStore('')} className="btn-change-store">
                 {t('store_change_btn')}
               </button>
@@ -2426,32 +2426,32 @@ export const DashboardPage: React.FC = () => {
                     {/* Status Permohonan Semasa Pensyarah yang Menunggu Kelulusan */}
                     {pendingApprovals.filter(l => l.borrowerName === user.name).length > 0 && (
                       <div className="glass-panel" style={{ padding: '2rem' }}>
-                        <h3 className="section-title">⏳ Permohonan Anda Menunggu Kelulusan</h3>
+                        <h3 className="section-title">⏳ {t('borrow_your_pending')}</h3>
                         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', gap: '1rem' }}>
                           {pendingApprovals.filter(l => l.borrowerName === user.name).map((loan) => {
                             const itemUnit = items.find(i => i.id === loan.itemId)?.unit || 'unit';
                             return (
                               <div key={loan.id} className="loan-card" style={{ borderLeft: loan.kategori === 'peralatan' ? '4px solid var(--primary)' : '4px solid var(--secondary)' }}>
                                 <div className="loan-meta">
-                                  <span className="loan-date">{loan.dateBorrowed}</span>
-                                  <span className="status-badge pending">Menunggu Kelulusan</span>
+                                  <span className="loan-date">{formatDisplayTimestamp(lang, loan.dateBorrowed)}</span>
+                                  <span className="status-badge pending">{t('hist_status_pending')}</span>
                                 </div>
                                 <div className="loan-details">
                                   <span style={{ fontSize: '0.7rem', textTransform: 'uppercase', fontWeight: 700, color: loan.kategori === 'peralatan' ? '#a5b4fc' : '#22d3ee' }}>
-                                    {loan.kategori === 'peralatan' ? '🔧 Pinjaman Peralatan' : '🧪 Pengambilan Barang Luak'}
+                                    {loan.kategori === 'peralatan' ? t('lect_req_borrow_tag') : t('lect_req_consumable_tag')}
                                   </span>
                                   <h4 style={{ margin: '0.25rem 0' }}>{loan.itemName}</h4>
-                                  <p>Kuantiti dipinta: <strong>{loan.quantity} {itemUnit}</strong></p>
+                                  <p>{t('lect_requested_qty')} <strong>{loan.quantity} {itemUnit}</strong></p>
                                   <p style={{ fontSize: '0.85rem', color: 'var(--text-secondary)' }}>
-                                    {loan.kategori === 'peralatan' ? 'Tarikh Mahu Pinjam: ' : 'Tarikh Mahu Pakai: '}
+                                    {loan.kategori === 'peralatan' ? `${t('lect_borrow_date')} ` : `${t('lect_usage_date')} `}
                                     <strong style={{ color: 'var(--text-primary)' }}>{loan.tarikhMahuPinjam || '-'}</strong>
                                   </p>
                                   {loan.kategori === 'peralatan' && (
                                     <p style={{ fontSize: '0.85rem', color: 'var(--text-secondary)', marginBottom: '0.25rem' }}>
-                                      Target Pulang: <strong style={{ color: 'var(--warning)' }}>{loan.tarikhJangkaPulang}</strong>
+                                      {t('lect_expected_return')} <strong style={{ color: 'var(--warning)' }}>{loan.tarikhJangkaPulang}</strong>
                                     </p>
                                   )}
-                                  <p className="loan-purpose">Tujuan: &ldquo;{loan.purpose}&rdquo;</p>
+                                  <p className="loan-purpose">{t('lect_purpose')} &ldquo;{loan.purpose}&rdquo;</p>
                                 </div>
                               </div>
                             );
@@ -2461,9 +2461,9 @@ export const DashboardPage: React.FC = () => {
                     )}
 
                     <div className="glass-panel" style={{ padding: '2rem' }}>
-                      <h3 className="section-title">🔀 Permohonan Alatan & Barang Luak</h3>
+                      <h3 className="section-title">🔀 {t('lect_catalog_title')}</h3>
                       {filteredItems.length === 0 ? (
-                        <p style={{ color: 'var(--text-secondary)' }}>Tiada barang didaftarkan dalam stor ini untuk dipinjam/diambil.</p>
+                        <p style={{ color: 'var(--text-secondary)' }}>{t('lect_catalog_empty')}</p>
                       ) : (
                         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '1.25rem' }}>
                           {filteredItems.map(item => (
@@ -2472,10 +2472,10 @@ export const DashboardPage: React.FC = () => {
                                 <div>
                                   <span className="sku-text">{item.sku}</span>
                                   <span style={{ fontSize: '0.75rem', marginLeft: '0.5rem', fontWeight: 600, color: item.kategori === 'peralatan' ? '#a5b4fc' : '#22d3ee' }}>
-                                    {item.kategori === 'peralatan' ? '🔧 Peralatan' : '🧪 Barang Luak'}
+                                    {item.kategori === 'peralatan' ? `🔧 ${t('inv_type_equipment')}` : `🧪 ${t('inv_type_consumable')}`}
                                   </span>
                                   <h4 style={{ margin: '0.5rem 0 0.25rem 0', fontSize: '1.1rem' }}>{item.name}</h4>
-                                  <p style={{ fontSize: '0.85rem', color: 'var(--text-secondary)' }}>Baki Stok: <strong>{item.quantity}</strong> {item.unit}</p>
+                                  <p style={{ fontSize: '0.85rem', color: 'var(--text-secondary)' }}>{t('lect_available_stock')} <strong>{item.quantity}</strong> {item.unit}</p>
                                 </div>
                               </div>
                               <button
@@ -2484,7 +2484,7 @@ export const DashboardPage: React.FC = () => {
                                 style={{ width: '100%', padding: '0.5rem', fontSize: '0.9rem', background: item.kategori === 'peralatan' ? '' : 'linear-gradient(135deg, var(--secondary), var(--secondary))' }}
                                 disabled={item.quantity === 0}
                               >
-                                {item.kategori === 'peralatan' ? 'Isi Borang Pinjam' : 'Borang Pengambilan'}
+                                {item.kategori === 'peralatan' ? t('lect_fill_borrow') : t('lect_fill_consumable')}
                               </button>
                             </div>
                           ))}
@@ -2911,7 +2911,7 @@ export const DashboardPage: React.FC = () => {
                                   {/* 1. PEMINJAM / PENGAMBIL */}
                                   <td data-label="Peminjam">
                                     <div style={{ fontWeight: 600, color: 'var(--text-primary)' }}>{tx.borrowerName}</div>
-                                    <div style={{ fontSize: '0.73rem', color: 'var(--text-secondary)' }}>{tx.borrowerRole}</div>
+                                    <div style={{ fontSize: '0.73rem', color: 'var(--text-secondary)' }}>{translateRole(lang, tx.borrowerRole)}</div>
                                     {tx.purpose && (
                                       <div style={{ fontSize: '0.73rem', color: 'var(--text-muted)', fontStyle: 'italic', marginTop: '0.15rem' }}>
                                         {t('hist_note_prefix')} &ldquo;{tx.purpose}&rdquo;
@@ -2953,7 +2953,7 @@ export const DashboardPage: React.FC = () => {
 
                                   {/* 5. TARIKH PINJAM / AMBIL */}
                                   <td data-label="Tarikh Pinjam">
-                                    <div style={{ fontSize: '0.8rem', fontWeight: 600 }}>{tx.dateBorrowed}</div>
+                                    <div style={{ fontSize: '0.8rem', fontWeight: 600 }}>{formatDisplayTimestamp(lang, tx.dateBorrowed)}</div>
                                     {tx.tarikhMahuPinjam && (
                                       <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)', marginTop: '0.15rem' }}>
                                         {t('hist_requested_date')} <strong style={{ color: 'var(--text-secondary)' }}>{tx.tarikhMahuPinjam}</strong>
@@ -2968,7 +2968,7 @@ export const DashboardPage: React.FC = () => {
                                     ) : (
                                       <div style={{ fontSize: '0.8rem' }}>
                                         {tx.dateReturned ? (
-                                          <strong style={{ color: 'var(--success)' }}>{tx.dateReturned}</strong>
+                                          <strong style={{ color: 'var(--success)' }}>{formatDisplayTimestamp(lang, tx.dateReturned)}</strong>
                                         ) : (
                                           <span style={{ color: '#fbbf24', fontSize: '0.75rem', fontWeight: 500 }}>{t('hist_not_returned')}</span>
                                         )}
@@ -3006,11 +3006,11 @@ export const DashboardPage: React.FC = () => {
                                     )}
                                     {sLabel !== 'DIPINJAM' && sLabel !== 'PULANG' && sLabel !== 'LAMBAT PULANG' && sLabel !== 'DIAMBIL (HABIS)' && (
                                       <span className="status-badge pending" style={{ textTransform: 'uppercase' }}>
-                                        {sLabel === 'MENUNGGU KELULUSAN'
+                                        {sLabel.toUpperCase() === 'MENUNGGU KELULUSAN'
                                           ? t('hist_status_pending')
-                                          : sLabel === 'DILULUSKAN'
+                                          : sLabel.toUpperCase() === 'DILULUSKAN'
                                           ? t('hist_status_approved')
-                                          : sLabel === 'DITOLAK'
+                                          : sLabel.toUpperCase() === 'DITOLAK'
                                           ? t('hist_status_rejected')
                                           : sLabel}
                                       </span>
@@ -3157,7 +3157,7 @@ export const DashboardPage: React.FC = () => {
                                 <tr key={log.id}>
                                   <td data-label="Masa">
                                     <span style={{ fontFamily: 'var(--font-mono)', fontSize: '0.78rem', color: 'var(--text-muted)' }}>
-                                      {log.timestamp}
+                                      {formatDisplayTimestamp(lang, log.timestamp)}
                                     </span>
                                   </td>
                                   <td data-label="Tindakan">
@@ -3199,7 +3199,7 @@ export const DashboardPage: React.FC = () => {
                                   </td>
                                   <td data-label="Oleh">
                                     <div style={{ fontWeight: 600, fontSize: '0.85rem' }}>{log.performedBy}</div>
-                                    <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>{log.performedByRole}</div>
+                                    <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>{translateRole(lang, log.performedByRole)}</div>
                                   </td>
                                   <td data-label="Catatan" style={{ color: 'var(--text-secondary)', fontSize: '0.8rem', fontStyle: log.catatan ? 'normal' : 'italic' }}>
                                     {log.catatan || <span style={{ opacity: 0.4 }}>—</span>}
@@ -3256,7 +3256,7 @@ export const DashboardPage: React.FC = () => {
                         {n.type === 'pulang' && t('notif_type_pulang')}
                         {n.type === 'stok_rendah' && t('notif_type_stok_rendah')}
                       </span>
-                      <span className="notif-time">{n.timestamp}</span>
+                      <span className="notif-time">{formatDisplayTimestamp(lang, n.timestamp)}</span>
                     </div>
                      <p style={{ marginTop: '0.5rem', color: 'var(--text-primary)', fontSize: '0.9rem' }}>{translateNotificationMessage(lang, n.message)}</p>
                   </div>
@@ -4747,25 +4747,25 @@ export const DashboardPage: React.FC = () => {
                 >
                   {filteredItems.map(item => (
                     <option key={item.id} value={item.id} disabled={item.quantity === 0}>
-                      {item.name} ({item.kategori === 'peralatan' ? '🔧 Peralatan' : '🧪 Barang Luak'}) — Baki: {item.quantity} {item.unit} {item.quantity === 0 ? '(Habis)' : ''}
+                      {item.name} ({item.kategori === 'peralatan' ? `🔧 ${t('inv_type_equipment')}` : `🧪 ${t('inv_type_consumable')}`}) — {t('modal_balance_short')} {item.quantity} {item.unit} {item.quantity === 0 ? t('modal_out_of_stock_tag') : ''}
                     </option>
                   ))}
                 </select>
               </div>
 
               <div style={{ background: 'rgba(255,255,255,0.03)', padding: '1rem', borderRadius: 'var(--radius-md)', border: '1px solid var(--card-border)' }}>
-                <p style={{ fontSize: '0.85rem', color: 'var(--text-secondary)' }}>Item Dipilih:</p>
+                <p style={{ fontSize: '0.85rem', color: 'var(--text-secondary)' }}>{t('modal_selected_item')}</p>
                 <h4 style={{ fontSize: '1.15rem', color: 'var(--text-primary)' }}>{selectedItem.name}</h4>
                 <p style={{ fontSize: '0.85rem', color: 'var(--text-secondary)', marginTop: '0.25rem' }}>
-                  Baki Stok Sedia Ada: <strong>{selectedItem.quantity}</strong> {selectedItem.unit}
+                  {t('modal_available_stock')} <strong>{selectedItem.quantity}</strong> {selectedItem.unit}
                 </p>
                 <p style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>
-                  Kategori: {selectedItem.kategori === 'peralatan' ? '🔧 Peralatan (Perlu Pulang)' : '🧪 Barang Luak (Tidak Perlu Pulang)'}
+                  {t('th_category')}: {selectedItem.kategori === 'peralatan' ? t('modal_cat_equipment_desc') : t('modal_cat_consumable_desc')}
                 </p>
               </div>
 
               <div className="form-group">
-                <label>Kuantiti yang Diminta ({selectedItem.unit}) *</label>
+                <label>{t('modal_qty_requested')} ({selectedItem.unit}) *</label>
                 <NumberInput
                   min="1"
                   max={selectedItem.quantity}
@@ -4779,7 +4779,7 @@ export const DashboardPage: React.FC = () => {
               {selectedItem.kategori === 'peralatan' ? (
                 <div className="form-row">
                   <div className="form-group">
-                    <label>Tarikh Mahu Pinjam *</label>
+                    <label>{t('modal_borrow_date')}</label>
                     <input
                       type="date"
                       className="input-field"
@@ -4789,7 +4789,7 @@ export const DashboardPage: React.FC = () => {
                     />
                   </div>
                   <div className="form-group">
-                    <label>Tarikh Jangka Pulang *</label>
+                    <label>{t('modal_return_date')}</label>
                     <input
                       type="date"
                       className="input-field"
@@ -4802,7 +4802,7 @@ export const DashboardPage: React.FC = () => {
                 </div>
               ) : (
                 <div className="form-group">
-                  <label>Tarikh Mahu Pakai *</label>
+                  <label>{t('modal_use_date')}</label>
                   <input
                     type="date"
                     className="input-field"
@@ -4814,11 +4814,11 @@ export const DashboardPage: React.FC = () => {
               )}
 
               <div className="form-group">
-                <label>Tujuan & Kelas/Destinasi *</label>
+                <label>{t('modal_purpose_label')}</label>
                 <textarea
                   className="input-field"
                   rows={3}
-                  placeholder={selectedItem.kategori === 'peralatan' ? "Contoh: Amali pendawaian di Makmal A oleh kelas DVM TPPU." : "Contoh: Untuk kegunaan cetakan kertas amali peperiksaan perniagaan kelas 2 SVM."}
+                  placeholder={selectedItem.kategori === 'peralatan' ? t('modal_purpose_eq_placeholder') : t('modal_purpose_con_placeholder')}
                   value={borrowPurpose}
                   onChange={(e) => setBorrowPurpose(e.target.value)}
                   style={{ resize: 'none' }}
