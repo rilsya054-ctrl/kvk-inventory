@@ -1,5 +1,6 @@
 import React, { useState, useCallback, useRef, useMemo } from 'react';
 import { useInventory } from '../context/InventoryContext';
+import { useLanguage } from '../context/LanguageContext';
 import { STOR_INDUK, type InventoryItem } from '../types';
 import { getWorkshopCategories } from './WorkshopCategoryManager';
 
@@ -332,6 +333,7 @@ const KategoriBadge: React.FC<{ value: string }> = ({ value }) => {
 // ─── Main Component ───────────────────────────────────────────────────────────
 
 export const ExcelImportModal: React.FC<ExcelImportModalProps> = ({ onClose }) => {
+  const { t } = useLanguage();
   const { addItem, updateItem, items, user } = useInventory();
 
   const existingItems = useMemo(() => {
@@ -804,7 +806,7 @@ export const ExcelImportModal: React.FC<ExcelImportModalProps> = ({ onClose }) =
         {/* ── Header ── */}
         <div className="modal-header" style={{ flexShrink: 0 }}>
           <div style={{ flex: 1 }}>
-            <h2 className="modal-title">📂 Import Inventori dari Excel</h2>
+            <h2 className="modal-title">📂 {t('import_title')}</h2>
             <p className="modal-subtitle">Muat naik fail Excel, semak pralihat, dan simpan barang yang dipilih ke inventori.</p>
           </div>
           <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
@@ -815,7 +817,7 @@ export const ExcelImportModal: React.FC<ExcelImportModalProps> = ({ onClose }) =
               onClick={downloadTemplate}
               title="Muat turun fail template Excel dengan header rasmi"
             >
-              ⬇️ Muat Turun Template
+              ⬇️ {t('import_download_template')}
             </button>
             <button className="modal-close-btn" onClick={onClose}>✕</button>
           </div>

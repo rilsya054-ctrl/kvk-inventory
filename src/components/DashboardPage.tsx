@@ -1,5 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useInventory } from '../context/InventoryContext';
+import { useLanguage } from '../context/LanguageContext';
+import { LanguageToggle } from './LanguageToggle';
 import type { InventoryItem, Transaction, UserAccount } from '../types';
 import { STOR_INDUK } from '../types';
 import { ExcelImportModal } from './ExcelImportModal';
@@ -80,6 +82,7 @@ const getCategoryBadgeStyles = (code: string) => {
 };
 
 export const DashboardPage: React.FC = () => {
+  const { t } = useLanguage();
   const {
     user,
     items,
@@ -256,7 +259,7 @@ export const DashboardPage: React.FC = () => {
     if (!deleteModalItem || isSubmitting) return;
     setIsSubmitting(true);
     deleteItem(deleteModalItem.id, deleteReasonInput.trim() || undefined);
-    showToast(`Barang "${deleteModalItem.name}" telah dipadam.`, 'info');
+    showToast(t('toast_item_deleted', { name: deleteModalItem.name }), 'info');
     setDeleteModalItem(null);
     setDeleteReasonInput('');
     setTimeout(() => setIsSubmitting(false), 600);
@@ -662,7 +665,7 @@ export const DashboardPage: React.FC = () => {
 
   const handleExportPDF = async () => {
     if (searchedItems.length === 0) {
-      showToast('Tiada data inventori untuk dieksport berdasarkan penapis semasa.', 'info');
+      showToast(t('toast_no_export_data'), 'info');
       return;
     }
 
@@ -999,13 +1002,13 @@ export const DashboardPage: React.FC = () => {
 
         <ul className="sidebar-menu">
           <li className={`sidebar-item ${activeTab === 'dashboard' ? 'active' : ''}`}>
-            <button onClick={() => { setActiveTab('dashboard'); setIsMobileMenuOpen(false); }} title={isSidebarCollapsed ? 'Dashboard' : undefined}>
-              {iconHome} <span className="sidebar-label">Dashboard</span>
+            <button onClick={() => { setActiveTab('dashboard'); setIsMobileMenuOpen(false); }} title={isSidebarCollapsed ? t('nav_dashboard') : undefined}>
+              {iconHome} <span className="sidebar-label">{t('nav_dashboard')}</span>
             </button>
           </li>
           <li className={`sidebar-item ${activeTab === 'inventori' ? 'active' : ''}`}>
-            <button onClick={() => { setActiveTab('inventori'); setIsMobileMenuOpen(false); }} title={isSidebarCollapsed ? 'Inventori' : undefined}>
-              {iconBox} <span className="sidebar-label">Inventori</span>
+            <button onClick={() => { setActiveTab('inventori'); setIsMobileMenuOpen(false); }} title={isSidebarCollapsed ? t('nav_inventory') : undefined}>
+              {iconBox} <span className="sidebar-label">{t('nav_inventory')}</span>
               <span className="tab-badge">{totalItemTypes}</span>
             </button>
           </li>
@@ -1016,9 +1019,9 @@ export const DashboardPage: React.FC = () => {
                 setPinjamActiveSubTab('aktif');
                 setIsMobileMenuOpen(false);
               }}
-              title={isSidebarCollapsed ? 'Pinjam & Ambil' : undefined}
+              title={isSidebarCollapsed ? t('nav_borrow') : undefined}
             >
-              {iconSwap} <span className="sidebar-label">Pinjam & Ambil</span>
+              {iconSwap} <span className="sidebar-label">{t('nav_borrow')}</span>
               {pendingApprovals.length > 0 && (user.role === 'Ketua Bengkel' || user.role === 'PIC') && (
                 <span className="tab-badge" style={{ backgroundColor: '#ef4444', color: '#fff' }}>
                   {pendingApprovals.length}
@@ -1035,9 +1038,9 @@ export const DashboardPage: React.FC = () => {
                 setLastViewedAuditLog(now);
                 localStorage.setItem(auditLogStorageKey, String(now));
               }}
-              title={isSidebarCollapsed ? 'Sejarah Transaksi' : undefined}
+              title={isSidebarCollapsed ? t('nav_history') : undefined}
             >
-              {iconHistory} <span className="sidebar-label">Sejarah Transaksi</span>
+              {iconHistory} <span className="sidebar-label">{t('nav_history')}</span>
               {unreadAuditLogsCount > 0 && (
                 <span className="tab-badge" style={{
                   backgroundColor: '#ef4444',
@@ -1066,9 +1069,9 @@ export const DashboardPage: React.FC = () => {
                   markAllNotificationsAsRead(unreadIds);
                 }
               }}
-              title={isSidebarCollapsed ? 'Notifikasi' : undefined}
+              title={isSidebarCollapsed ? t('nav_notifications') : undefined}
             >
-              {iconBell} <span className="sidebar-label">Notifikasi</span>
+              {iconBell} <span className="sidebar-label">{t('nav_notifications')}</span>
               {unreadNotificationsCount > 0 && (
                 <span className="tab-badge" style={{ backgroundColor: 'var(--accent)', color: 'white' }}>
                   {unreadNotificationsCount}
@@ -1078,14 +1081,14 @@ export const DashboardPage: React.FC = () => {
           </li>
           {(user.role === 'Ketua Bengkel' || user.role === 'PIC') && (
             <li className={`sidebar-item ${activeTab === 'ahli' ? 'active' : ''}`}>
-              <button onClick={() => { setActiveTab('ahli'); setIsMobileMenuOpen(false); }} title={isSidebarCollapsed ? 'Ahli Bengkel' : undefined}>
-                {iconUsers} <span className="sidebar-label">Ahli Bengkel</span>
+              <button onClick={() => { setActiveTab('ahli'); setIsMobileMenuOpen(false); }} title={isSidebarCollapsed ? t('nav_members') : undefined}>
+                {iconUsers} <span className="sidebar-label">{t('nav_members')}</span>
               </button>
             </li>
           )}
           <li className={`sidebar-item ${activeTab === 'tetapan' ? 'active' : ''}`}>
-            <button onClick={() => { setActiveTab('tetapan'); setIsMobileMenuOpen(false); }} title={isSidebarCollapsed ? 'Tetapan' : undefined}>
-              {iconSettings} <span className="sidebar-label">Tetapan</span>
+            <button onClick={() => { setActiveTab('tetapan'); setIsMobileMenuOpen(false); }} title={isSidebarCollapsed ? t('nav_settings') : undefined}>
+              {iconSettings} <span className="sidebar-label">{t('nav_settings')}</span>
             </button>
           </li>
         </ul>
@@ -1133,7 +1136,7 @@ export const DashboardPage: React.FC = () => {
             display: 'flex',
             flexDirection: isSidebarCollapsed ? 'column' : 'row',
             alignItems: 'center',
-            gap: '0.5rem',
+            gap: '0.45rem',
             width: '100%',
           }}>
             <button
@@ -1162,14 +1165,15 @@ export const DashboardPage: React.FC = () => {
             >
               {theme === 'light' ? '☀️' : '🌙'}
             </button>
+            <LanguageToggle compact id="lang-toggle-sidebar" />
             <button
               id="logout-btn"
               onClick={logout}
               className="btn btn-secondary btn-logout"
-              title="Keluar Sistem"
+              title={t('nav_logout')}
               style={{ flex: 1, width: isSidebarCollapsed ? '100%' : undefined }}
             >
-              {isSidebarCollapsed ? '🚪' : 'Keluar Sistem'}
+              {isSidebarCollapsed ? '🚪' : t('nav_logout')}
             </button>
           </div>
         </div>
@@ -1194,16 +1198,18 @@ export const DashboardPage: React.FC = () => {
             <div className="header-title-section">
               <h2>
                 {activeTab === 'dashboard'
-                  ? 'Ringkasan Stor'
+                  ? t('header_dashboard')
+                  : activeTab === 'inventori'
+                  ? t('header_inventory')
                   : activeTab === 'sejarah'
-                  ? 'Sejarah Transaksi'
+                  ? t('header_history')
                   : activeTab === 'pinjam'
-                  ? 'Pinjaman & Pengambilan'
+                  ? t('header_borrow')
+                  : activeTab === 'notifikasi'
+                  ? t('header_notifications')
                   : activeTab === 'ahli'
-                  ? `Pengurusan Ahli Bengkel - ${user.workshop}`
-                  : activeTab === 'tetapan'
-                  ? 'Tetapan Sistem & Profil'
-                  : activeTab.charAt(0).toUpperCase() + activeTab.slice(1)}
+                  ? `${t('header_members')} - ${user.workshop}`
+                  : t('header_settings')}
               </h2>
               <p>{user.workshop} / {user.selectedStore}</p>
             </div>
@@ -1213,7 +1219,7 @@ export const DashboardPage: React.FC = () => {
               <div className="store-indicator-dot"></div>
               <span className="store-indicator-text">{user.selectedStore}</span>
               <button id="change-store-btn" onClick={() => selectStore('')} className="btn-change-store">
-                Tukar Stor
+                {t('store_change_btn')}
               </button>
             </div>
           </div>
@@ -1327,13 +1333,13 @@ export const DashboardPage: React.FC = () => {
                 title="Klik untuk ke Halaman Inventori (Semua Barang)"
               >
                 <div className="stat-header">
-                  <span>Jenis Alatan / Barang</span>
+                  <span>{t('stat_item_types')}</span>
                   <div className="stat-icon-wrapper" style={{ background: 'var(--primary-glow)', color: 'var(--primary)' }}>📦</div>
                 </div>
                 <div className="stat-value">{totalItemTypes}</div>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: '0.5rem' }}>
-                  <div className="stat-subtext" style={{ margin: 0 }}>{totalItemCount} unit baki stok</div>
-                  <span style={{ fontSize: '0.75rem', color: 'var(--primary)', fontWeight: 600 }}>Inventori →</span>
+                  <div className="stat-subtext" style={{ margin: 0 }}>{t('stat_item_subtext', { count: totalItemCount })}</div>
+                  <span style={{ fontSize: '0.75rem', color: 'var(--primary)', fontWeight: 600 }}>{t('stat_inventory_link')}</span>
                 </div>
               </div>
 
@@ -1361,13 +1367,13 @@ export const DashboardPage: React.FC = () => {
                 title="Klik untuk ke Halaman Rekod Pinjaman Aktif"
               >
                 <div className="stat-header">
-                  <span>Barang Dipinjam Aktif</span>
+                  <span>{t('stat_active_borrowed')}</span>
                   <div className="stat-icon-wrapper" style={{ background: 'rgba(6, 182, 212, 0.1)', color: 'var(--secondary)' }}>🔄</div>
                 </div>
                 <div className="stat-value">{totalBorrowedCount}</div>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: '0.5rem' }}>
-                  <div className="stat-subtext" style={{ margin: 0 }}>Peralatan di luar stor</div>
-                  <span style={{ fontSize: '0.75rem', color: 'var(--secondary)', fontWeight: 600 }}>Rekod →</span>
+                  <div className="stat-subtext" style={{ margin: 0 }}>{t('stat_active_borrowed_sub')}</div>
+                  <span style={{ fontSize: '0.75rem', color: 'var(--secondary)', fontWeight: 600 }}>{t('stat_records_link')}</span>
                 </div>
               </div>
 
@@ -1395,15 +1401,15 @@ export const DashboardPage: React.FC = () => {
                 title="Klik untuk ke Halaman Permohonan Menunggu Kelulusan"
               >
                 <div className="stat-header">
-                  <span>Permohonan Baru</span>
+                  <span>{t('stat_pending_requests')}</span>
                   <div className="stat-icon-wrapper" style={{ background: 'rgba(245, 158, 11, 0.1)', color: 'var(--warning)' }}>⏳</div>
                 </div>
                 <div className="stat-value" style={{ color: pendingApprovals.length > 0 ? 'var(--warning)' : 'inherit' }}>
                   {pendingApprovals.length}
                 </div>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: '0.5rem' }}>
-                  <div className="stat-subtext" style={{ margin: 0 }}>Menunggu kelulusan</div>
-                  <span style={{ fontSize: '0.75rem', color: 'var(--warning)', fontWeight: 600 }}>Kelulusan →</span>
+                  <div className="stat-subtext" style={{ margin: 0 }}>{t('stat_pending_sub')}</div>
+                  <span style={{ fontSize: '0.75rem', color: 'var(--warning)', fontWeight: 600 }}>{t('stat_approval_link')}</span>
                 </div>
               </div>
 
@@ -1431,15 +1437,15 @@ export const DashboardPage: React.FC = () => {
                 title="Klik untuk melihat senarai barang Stok Rendah di Inventori"
               >
                 <div className="stat-header">
-                  <span>Stok Rendah (&le; Had Minima)</span>
+                  <span>{t('stat_low_stock')}</span>
                   <div className="stat-icon-wrapper" style={{ background: 'rgba(239, 68, 68, 0.1)', color: 'var(--danger)' }}>⚠️</div>
                 </div>
                 <div className="stat-value" style={{ color: lowStockItems.length > 0 ? 'var(--danger)' : 'inherit' }}>
                   {lowStockItems.length}
                 </div>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: '0.5rem' }}>
-                  <div className="stat-subtext" style={{ margin: 0 }}>Perlu penambahan segera</div>
-                  <span style={{ fontSize: '0.75rem', color: 'var(--danger)', fontWeight: 600 }}>Tapis →</span>
+                  <div className="stat-subtext" style={{ margin: 0 }}>{t('stat_low_stock_sub')}</div>
+                  <span style={{ fontSize: '0.75rem', color: 'var(--danger)', fontWeight: 600 }}>{t('stat_filter_link')}</span>
                 </div>
               </div>
             </div>
@@ -1752,9 +1758,9 @@ export const DashboardPage: React.FC = () => {
                       value={filterJenis}
                       onChange={(e) => setFilterJenis(e.target.value)}
                     >
-                      <option value="Semua Jenis">Semua Jenis</option>
-                      <option value="PERALATAN">PERALATAN</option>
-                      <option value="BARANG LUAK">BARANG LUAK</option>
+                      <option value="Semua Jenis">{t('inv_all_types')}</option>
+                      <option value="PERALATAN">{t('inv_type_equipment').toUpperCase()}</option>
+                      <option value="BARANG LUAK">{t('inv_type_consumable').toUpperCase()}</option>
                     </select>
 
                     {/* 2. Kategori */}
@@ -1764,7 +1770,7 @@ export const DashboardPage: React.FC = () => {
                       value={filterKategori}
                       onChange={(e) => setFilterKategori(e.target.value)}
                     >
-                      <option value="Semua Kategori">Semua Kategori</option>
+                      <option value="Semua Kategori">{t('inv_all_categories')}</option>
                       {workshopCategories.map(cat => (
                         <option key={cat.code} value={cat.code}>
                           {cat.code} — {cat.label}
@@ -1779,7 +1785,7 @@ export const DashboardPage: React.FC = () => {
                       value={filterKedudukan}
                       onChange={(e) => setFilterKedudukan(e.target.value)}
                     >
-                      <option value="Semua Kedudukan">Semua Kedudukan</option>
+                      <option value="Semua Kedudukan">{t('inv_all_locations')}</option>
                       {uniqueLocations.map(loc => (
                         <option key={loc} value={loc}>{loc}</option>
                       ))}
@@ -1792,10 +1798,10 @@ export const DashboardPage: React.FC = () => {
                       value={filterStatus}
                       onChange={(e) => setFilterStatus(e.target.value)}
                     >
-                      <option value="Semua Status">Semua Status</option>
-                      <option value="Tersedia">Tersedia</option>
-                      <option value="Stok Rendah">Stok Rendah</option>
-                      <option value="Kehabisan Stok">Kehabisan Stok</option>
+                      <option value="Semua Status">{t('inv_all_status')}</option>
+                      <option value="Tersedia">{t('inv_status_available')}</option>
+                      <option value="Stok Rendah">{t('inv_status_low')}</option>
+                      <option value="Kehabisan Stok">{t('inv_status_out')}</option>
                     </select>
 
                     {/* 5. Carian Huruf / Abjad */}
@@ -1805,7 +1811,7 @@ export const DashboardPage: React.FC = () => {
                       value={filterAbjad}
                       onChange={(e) => setFilterAbjad(e.target.value)}
                     >
-                      <option value="Semua Abjad">Semua Abjad</option>
+                      <option value="Semua Abjad">{t('inv_all_letters')}</option>
                       {Array.from({ length: 26 }, (_, i) => String.fromCharCode(65 + i)).map(char => (
                         <option key={char} value={char}>{char}</option>
                       ))}
@@ -1831,7 +1837,7 @@ export const DashboardPage: React.FC = () => {
                         whiteSpace: 'nowrap',
                       }}
                     >
-                      🔄 Reset
+                      🔄 {t('inv_reset')}
                     </button>
                   </div>
                 </div>
@@ -1846,7 +1852,7 @@ export const DashboardPage: React.FC = () => {
                       title="Import barang dari fail Excel master list"
                       style={{ fontSize: '0.8rem', padding: '0.45rem 0.85rem' }}
                     >
-                      📂 Import Excel
+                      📂 {t('inv_import_excel')}
                     </button>
                     <button
                       onClick={handleExportExcel}
@@ -1873,7 +1879,7 @@ export const DashboardPage: React.FC = () => {
                       onMouseUp={e => (e.currentTarget.style.transform = 'scale(1)')}
                     >
                       {iconDownload}
-                      <span>Eksport Excel</span>
+                      <span>{t('inv_export_excel')}</span>
                     </button>
                     {(user.role === 'Ketua Bengkel' || user.role === 'PIC') && (
                       <button
@@ -1902,7 +1908,7 @@ export const DashboardPage: React.FC = () => {
                         onMouseUp={e => (e.currentTarget.style.transform = 'scale(1)')}
                       >
                         <span style={{ fontSize: '0.85rem' }}>📄</span>
-                        <span>Eksport PDF</span>
+                        <span>{t('inv_export_pdf')}</span>
                       </button>
                     )}
                     <button
@@ -1911,7 +1917,7 @@ export const DashboardPage: React.FC = () => {
                       className="btn"
                       style={{ fontSize: '0.8rem', padding: '0.45rem 0.85rem' }}
                     >
-                      ✚ Tambah Barang Baru
+                      ✚ {t('inv_add_item')}
                     </button>
 
                     {/* ── Permohonan Pindahan Button (Ketua Bengkel only) ── */}
@@ -1955,7 +1961,7 @@ export const DashboardPage: React.FC = () => {
                         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
                           <circle cx="12" cy="12" r="10" /><path d="M12 6v6l4 2" />
                         </svg>
-                        <span>Permohonan Pindahan</span>
+                        <span>{t('inv_transfer_requests')}</span>
 
                         {/* Animated badge */}
                         {pendingCount > 0 && (
@@ -1995,26 +2001,26 @@ export const DashboardPage: React.FC = () => {
             {searchedItems.length === 0 ? (
               <div className="empty-state">
                 <span className="empty-icon">🔍</span>
-                <h4>Tiada hasil dijumpai</h4>
-                <p>Cuba kata kunci carian yang lain atau daftarkan barang baru.</p>
+                <h4>{t('inv_empty_title')}</h4>
+                <p>{t('inv_empty_desc')}</p>
               </div>
             ) : (
               <>
                 <div className="mobile-table-hint">
                   <span>👉</span>
-                  <span>Tatal ke kanan untuk melihat semua lajur</span>
+                  <span>{t('inv_mobile_hint')}</span>
                 </div>
                 <div className="table-container">
                   <table className="custom-table">
                   <thead>
                     <tr>
-                      <th style={{ width: '48px', textAlign: 'center' }}>BIL</th>
-                      <th>NAMA ALATAN</th>
-                      <th>KATEGORI</th>
-                      <th>KEDUDUKAN</th>
-                      <th>BAKI STOK</th>
-                      <th>STATUS</th>
-                      <th style={{ textAlign: 'right' }}>TINDAKAN</th>
+                      <th style={{ width: '48px', textAlign: 'center' }}>{t('th_no')}</th>
+                      <th>{t('th_item_name')}</th>
+                      <th>{t('th_category')}</th>
+                      <th>{t('th_location')}</th>
+                      <th>{t('th_stock')}</th>
+                      <th>{t('th_status')}</th>
+                      <th style={{ textAlign: 'right' }}>{t('th_actions')}</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -2393,7 +2399,7 @@ export const DashboardPage: React.FC = () => {
                                   className="btn"
                                   style={{ flexGrow: 1, backgroundColor: 'var(--success)' }}
                                 >
-                                  {processingTxId === loan.id ? 'Memproses...' : 'Luluskan'}
+                                  {processingTxId === loan.id ? t('btn_processing') : t('btn_approve')}
                                 </button>
                                 <button
                                   id={`reject-btn-${loan.id}`}
@@ -2402,7 +2408,7 @@ export const DashboardPage: React.FC = () => {
                                   className="btn btn-danger"
                                   style={{ flexGrow: 1 }}
                                 >
-                                  {processingTxId === loan.id ? 'Memproses...' : 'Tolak'}
+                                  {processingTxId === loan.id ? t('btn_processing') : t('btn_reject')}
                                 </button>
                               </div>
                             </div>
@@ -3212,10 +3218,10 @@ export const DashboardPage: React.FC = () => {
         {activeTab === 'notifikasi' && (
           <div className="glass-panel" style={{ padding: '2rem' }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.5rem' }}>
-              <h3 className="section-title" style={{ margin: 0 }}>🔔 Semua Notifikasi Stor</h3>
+              <h3 className="section-title" style={{ margin: 0 }}>🔔 {t('notif_title')}</h3>
               {filteredNotifications.length > 0 && (
                 <button className="btn btn-secondary" onClick={clearNotifications} style={{ padding: '0.4rem 1rem', fontSize: '0.85rem' }}>
-                  Padam Semua Notifikasi
+                  {t('btn_clear_notifications')}
                 </button>
               )}
             </div>
@@ -3224,8 +3230,8 @@ export const DashboardPage: React.FC = () => {
               {filteredNotifications.length === 0 ? (
                 <div className="empty-state">
                   <span style={{ fontSize: '3.5rem' }}>📭</span>
-                  <h4>Tiada Notifikasi</h4>
-                  <p>Aktiviti stor anda adalah bersih dan tiada pemberitahuan baru.</p>
+                  <h4>{t('notif_empty_title')}</h4>
+                  <p>{t('notif_empty_desc')}</p>
                 </div>
               ) : (
                 filteredNotifications.map((n) => (
@@ -3655,7 +3661,7 @@ export const DashboardPage: React.FC = () => {
                     email: orgEmail.trim(),
                     logoUrl: orgLogoUrl,
                   });
-                  showToast('Tetapan Organisasi Berjaya Disimpan!', 'success');
+                  showToast(t('toast_org_saved'), 'success');
                 }}
                 style={{ display: 'flex', flexDirection: 'column', gap: '2rem', maxWidth: '820px' }}
               >
@@ -3894,7 +3900,7 @@ export const DashboardPage: React.FC = () => {
                     return;
                   }
 
-                  showToast('Profil Berjaya Dikemaskini!', 'success');
+                  showToast(t('toast_profile_saved'), 'success');
                   setProfileCurrentPin('');
                   setProfileNewPin('');
                   setProfileConfirmPin('');
@@ -4434,14 +4440,14 @@ export const DashboardPage: React.FC = () => {
                 {/* ── Footer ───────────────────────────────── */}
                 <div className="modal-footer" style={{ borderTop: '1px solid var(--card-border)', paddingTop: '0.85rem', marginTop: '0.25rem' }}>
                   <button type="button" className="btn btn-secondary" onClick={() => setIsAddModalOpen(false)}>
-                    Batal
+                    {t('btn_cancel')}
                   </button>
                   <button type="submit" disabled={isSubmitting} className="btn" style={{
                     background: itemKategori === 'peralatan'
                       ? 'linear-gradient(135deg, #4f46e5, #7c3aed)'
                       : 'linear-gradient(135deg, #0891b2, #06b6d4)',
                   }}>
-                    {isSubmitting ? '⏳ Memproses...' : `${itemKategori === 'peralatan' ? '🔧' : '🧪'} Simpan Barang`}
+                    {isSubmitting ? `⏳ ${t('btn_processing')}` : `${itemKategori === 'peralatan' ? '🔧' : '🧪'} ${t('btn_save')}`}
                   </button>
                 </div>
               </form>
@@ -4697,13 +4703,13 @@ export const DashboardPage: React.FC = () => {
                 {/* ── Footer ───────────────────────────────── */}
                 <div className="modal-footer" style={{ borderTop: '1px solid var(--card-border)', paddingTop: '0.85rem', marginTop: '0.25rem' }}>
                   <button type="button" className="btn btn-secondary" onClick={() => setIsEditModalOpen(false)}>
-                    Batal
+                    {t('btn_cancel')}
                   </button>
                   <button type="submit" disabled={isSubmitting} className="btn" style={{
                     background: 'linear-gradient(135deg, #5b21b6, #7c3aed)',
                     boxShadow: '0 4px 15px rgba(124,58,237,0.35)',
                   }}>
-                    {isSubmitting ? '⏳ Memproses...' : '✏️ Simpan Perubahan'}
+                    {isSubmitting ? `⏳ ${t('btn_processing')}` : `✏️ ${t('btn_save_changes')}`}
                   </button>
                 </div>
               </form>
@@ -4825,7 +4831,7 @@ export const DashboardPage: React.FC = () => {
                   Batal
                 </button>
                 <button type="submit" disabled={isSubmitting} className="btn" style={{ background: selectedItem.kategori === 'peralatan' ? '' : 'linear-gradient(135deg, var(--secondary), var(--secondary))' }}>
-                  {isSubmitting ? 'Memproses...' : (selectedItem.kategori === 'peralatan' ? 'Hantar Permohonan Pinjam' : 'Minta Barang Luak')}
+                  {isSubmitting ? t('btn_processing') : (selectedItem.kategori === 'peralatan' ? t('btn_borrow_submit') : t('btn_consumable_submit'))}
                 </button>
               </div>
             </form>
@@ -4912,10 +4918,10 @@ export const DashboardPage: React.FC = () => {
 
                 <div className="modal-footer">
                   <button type="button" className="btn btn-secondary" onClick={() => setReturnModalTx(null)}>
-                    Batal
+                    {t('btn_cancel')}
                   </button>
                   <button type="submit" disabled={isSubmitting} className="btn">
-                    {isSubmitting ? 'Memproses...' : 'Sahkan Pemulangan'}
+                    {isSubmitting ? t('btn_processing') : t('btn_confirm_return')}
                   </button>
                 </div>
               </form>
@@ -4929,7 +4935,7 @@ export const DashboardPage: React.FC = () => {
         <div className="modal-overlay" onClick={() => setDeleteModalItem(null)}>
           <div className="modal-content glass-panel" onClick={e => e.stopPropagation()} style={{ maxWidth: '460px' }}>
             <div className="modal-header">
-              <h3 style={{ color: '#f87171' }}>🗑️ Sahkan Pemadaman Barang</h3>
+              <h3 style={{ color: '#f87171' }}>🗑️ {t('delete_modal_title')}</h3>
               <button className="btn-close" onClick={() => setDeleteModalItem(null)}>&times;</button>
             </div>
             <form onSubmit={handleConfirmDeleteSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
@@ -4961,7 +4967,7 @@ export const DashboardPage: React.FC = () => {
 
               <div className="modal-footer">
                 <button type="button" className="btn btn-secondary" onClick={() => setDeleteModalItem(null)}>
-                  Batal
+                  {t('btn_cancel')}
                 </button>
                 <button
                   type="submit"
@@ -4972,7 +4978,7 @@ export const DashboardPage: React.FC = () => {
                     color: '#fff',
                   }}
                 >
-                  {isSubmitting ? 'Memproses...' : '🗑️ Padam Barang'}
+                  {isSubmitting ? t('btn_processing') : `🗑️ ${t('btn_delete')}`}
                 </button>
               </div>
             </form>

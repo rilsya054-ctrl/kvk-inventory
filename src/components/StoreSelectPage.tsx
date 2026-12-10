@@ -1,8 +1,11 @@
 import React from 'react';
 import { useInventory } from '../context/InventoryContext';
+import { useLanguage } from '../context/LanguageContext';
+import { LanguageToggle } from './LanguageToggle';
 import { WORKSHOP_STORES } from '../types';
 
 export const StoreSelectPage: React.FC = () => {
+  const { t } = useLanguage();
   const { user, selectStore, logout, theme, toggleTheme } = useInventory();
 
   if (!user) return null;
@@ -46,7 +49,8 @@ export const StoreSelectPage: React.FC = () => {
 
   return (
     <div className="store-wrapper" style={{ position: 'relative' }}>
-      <div className="floating-theme-toggle">
+      <div className="floating-theme-toggle" style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+        <LanguageToggle id="lang-toggle-store" />
         <button
           type="button"
           id="theme-toggle-store-btn"
@@ -62,9 +66,9 @@ export const StoreSelectPage: React.FC = () => {
       <div className="store-container">
         <div className="store-header">
           <span className="workshop-badge">{user.workshop}</span>
-          <h2 style={{ marginTop: '1rem' }}>Pilih Stor Inventori</h2>
+          <h2 style={{ marginTop: '1rem' }}>{t('store_select_title')}</h2>
           <p style={{ color: 'var(--text-secondary)' }}>
-            Hai <strong>{user.name}</strong> ({user.role}). Sila pilih stor aktif untuk menguruskan atau meminjam barangan.
+            {t('store_select_welcome', { name: user.name, role: user.role })}
           </p>
         </div>
 

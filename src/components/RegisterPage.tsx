@@ -1,8 +1,11 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { useInventory } from '../context/InventoryContext';
+import { useLanguage } from '../context/LanguageContext';
+import { LanguageToggle } from './LanguageToggle';
 import type { UserRole, WorkshopType, UserAccount } from '../types';
 
 export const RegisterPage: React.FC = () => {
+  const { t } = useLanguage();
   const {
     userAccounts,
     pendingGoogleUser,
@@ -249,7 +252,7 @@ export const RegisterPage: React.FC = () => {
     <>
       <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', margin: '0.35rem 0 0.15rem 0' }}>
         <div style={{ flex: 1, height: '1px', background: 'var(--card-border)' }} />
-        <span style={{ fontSize: '0.78rem', color: 'var(--text-muted)', fontWeight: 500 }}>atau</span>
+        <span style={{ fontSize: '0.78rem', color: 'var(--text-muted)', fontWeight: 500 }}>{t('auth_or')}</span>
         <div style={{ flex: 1, height: '1px', background: 'var(--card-border)' }} />
       </div>
       <button
@@ -277,14 +280,15 @@ export const RegisterPage: React.FC = () => {
           <path fill="#FBBC05" d="M5.28 14.24c-.24-.72-.38-1.49-.38-2.24s.14-1.52.38-2.24V6.62H1.29C.47 8.24 0 10.06 0 12s.47 3.76 1.29 5.38l3.99-3.14Z" />
           <path fill="#EA4335" d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.99 3.14c.95-2.85 3.6-4.96 6.72-4.96Z" />
         </svg>
-        <span>Teruskan dengan Google</span>
+        <span>{t('auth_google_continue')}</span>
       </button>
     </>
   );
 
   return (
     <div className="auth-wrapper" style={{ minHeight: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '1.5rem', position: 'relative' }}>
-      <div className="floating-theme-toggle">
+      <div className="floating-theme-toggle" style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+        <LanguageToggle id="lang-toggle-auth" />
         <button
           type="button"
           id="theme-toggle-auth-btn"
@@ -315,10 +319,10 @@ export const RegisterPage: React.FC = () => {
             }}
           />
           <h1 style={{ fontSize: '1.75rem', fontWeight: 800, margin: '0 0 0.4rem 0', background: 'linear-gradient(135deg, #a5b4fc, #38bdf8)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }}>
-            KV Inventori
+            {t('app_title')}
           </h1>
           <p style={{ color: 'var(--text-secondary)', fontSize: '0.88rem', margin: 0 }}>
-            Sistem Pengurusan Stor, Alatan & Bahan Habis Pakai
+            {t('app_subtitle')}
           </p>
         </div>
 
@@ -650,7 +654,7 @@ export const RegisterPage: React.FC = () => {
               gap: '0.4rem'
             }}
           >
-            <span>📝</span> Daftar Akaun Baharu
+            <span>📝</span> {t('auth_tab_register')}
           </button>
         </div>
 
@@ -678,7 +682,7 @@ export const RegisterPage: React.FC = () => {
             {/* Ruang Carian Nama Pintar (Searchable Input / Autocomplete) */}
             <div className="form-group" style={{ position: 'relative', width: '100%', boxSizing: 'border-box' }} ref={dropdownRef}>
               <label htmlFor="search-name-input" style={{ display: 'block', marginBottom: '0.4rem', fontWeight: 600, fontSize: '0.85rem', color: 'var(--text-secondary)' }}>
-                Nama Pengguna / Pensyarah
+                {t('auth_name_label')}
               </label>
               
               <div style={{ position: 'relative', width: '100%', boxSizing: 'border-box' }}>
@@ -686,7 +690,7 @@ export const RegisterPage: React.FC = () => {
                   id="search-name-input"
                   type="text"
                   className="input-field"
-                  placeholder="Taip nama anda untuk carian pantas..."
+                  placeholder={t('auth_name_placeholder')}
                   value={searchName}
                   autoComplete="off"
                   onChange={(e) => {
@@ -992,13 +996,13 @@ export const RegisterPage: React.FC = () => {
                   id="reg-passcode-input"
                   type="password"
                   className="input-field"
-                  placeholder="Masukkan kunci pengesahan bengkel"
+                  placeholder={t('auth_passcode_placeholder')}
                   value={regPasscode}
                   onChange={(e) => setRegPasscode(e.target.value)}
                   required
                 />
                 <span style={{ fontSize: '0.7rem', color: 'var(--text-muted)', marginTop: '0.25rem', display: 'block' }}>
-                  Diperlukan untuk mendaftar peranan pengurusan stor.
+                  {t('auth_passcode_help')}
                 </span>
               </div>
             )}

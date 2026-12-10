@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { useInventory } from '../context/InventoryContext';
+import { useLanguage } from '../context/LanguageContext';
 import type { InventoryItem, PendingTransfer } from '../types';
 import { WORKSHOP_STORES } from '../types';
 
@@ -67,6 +68,7 @@ interface TransferModalProps {
 
 // ── Component ─────────────────────────────────────────────────────────────────
 const TransferModal: React.FC<TransferModalProps> = ({ isOpen, onClose, item = null, initialTab = 'borang' }) => {
+  const { t } = useLanguage();
   const { user, transferStock, requestTransfer, approveTransfer, rejectTransfer, pendingTransfers } = useInventory();
 
   const [targetStore, setTargetStore] = useState('');
@@ -474,7 +476,7 @@ const TransferModal: React.FC<TransferModalProps> = ({ isOpen, onClose, item = n
                       onMouseLeave={e => { if (isValid && !isSubmitting) e.currentTarget.style.background = 'linear-gradient(135deg, #4f46e5, #6366f1)'; }}
                     >
                       <IconSend />
-                      {isSubmitting ? 'Memproses...' : 'Hantar Permohonan Pindahan'}
+                      {isSubmitting ? t('btn_processing') : t('transfer_submit_pic')}
                     </button>
                   )}
 
@@ -498,7 +500,7 @@ const TransferModal: React.FC<TransferModalProps> = ({ isOpen, onClose, item = n
                       onMouseLeave={e => { if (isValid && !isSubmitting) e.currentTarget.style.background = 'linear-gradient(135deg, #047857, #059669)'; }}
                     >
                       <IconCheck />
-                      {isSubmitting ? 'Memproses...' : 'Sahkan & Laksana Pindahan'}
+                      {isSubmitting ? t('btn_processing') : t('transfer_submit_admin')}
                     </button>
                   )}
                 </div>
