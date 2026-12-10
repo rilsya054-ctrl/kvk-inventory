@@ -301,7 +301,19 @@ export const RegisterPage: React.FC = () => {
         
         {/* Header Logo & Tajuk */}
         <div className="auth-header" style={{ textAlign: 'center', marginBottom: '1.75rem' }}>
-          <div className="logo-badge" style={{ fontSize: '2.5rem', marginBottom: '0.5rem' }}>🏫</div>
+          <img
+            src="/kv-inventori-logo.jpg"
+            alt="Logo KV Inventori"
+            style={{
+              width: '72px',
+              height: '72px',
+              borderRadius: '12px',
+              objectFit: 'cover',
+              margin: '0 auto 0.75rem auto',
+              display: 'block',
+              boxShadow: '0 8px 24px rgba(0, 0, 0, 0.35)',
+            }}
+          />
           <h1 style={{ fontSize: '1.75rem', fontWeight: 800, margin: '0 0 0.4rem 0', background: 'linear-gradient(135deg, #a5b4fc, #38bdf8)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }}>
             KV Inventori
           </h1>

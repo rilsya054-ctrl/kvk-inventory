@@ -892,15 +892,23 @@ export const DashboardPage: React.FC = () => {
                 style={{
                   width: '38px',
                   height: '38px',
-                  borderRadius: 'var(--radius-sm)',
-                  objectFit: 'contain',
-                  background: 'rgba(255,255,255,0.05)',
-                  padding: '2px',
+                  borderRadius: '12px',
+                  objectFit: 'cover',
                   flexShrink: 0
                 }}
               />
             ) : (
-              <div className="sidebar-logo">🏫</div>
+              <img
+                src="/kv-inventori-logo.jpg"
+                alt="Logo KV Inventori"
+                style={{
+                  width: '38px',
+                  height: '38px',
+                  borderRadius: '12px',
+                  objectFit: 'cover',
+                  flexShrink: 0
+                }}
+              />
             )}
             <div className="sidebar-title">KV Inventori</div>
           </div>
