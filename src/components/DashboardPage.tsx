@@ -1129,21 +1129,49 @@ export const DashboardPage: React.FC = () => {
               <span className="user-role-badge">{user.role}</span>
             </div>
           </div>
-          <button
-            type="button"
-            className="theme-toggle-btn"
-            onClick={toggleTheme}
-            title={theme === 'light' ? 'Tukar ke Mod Malam (🌙)' : 'Tukar ke Mod Pagi (☀️)'}
-            style={{ width: '100%', justifyContent: 'center' }}
-          >
-            <span className="theme-toggle-icon">{theme === 'light' ? '☀️' : '🌙'}</span>
-            {!isSidebarCollapsed && (
-              <span className="theme-toggle-text">{theme === 'light' ? 'Mod Pagi' : 'Mod Malam'}</span>
-            )}
-          </button>
-          <button id="logout-btn" onClick={logout} className="btn btn-secondary btn-logout" title="Keluar Sistem">
-            {isSidebarCollapsed ? '🚪' : 'Keluar Sistem'}
-          </button>
+          <div style={{
+            display: 'flex',
+            flexDirection: isSidebarCollapsed ? 'column' : 'row',
+            alignItems: 'center',
+            gap: '0.5rem',
+            width: '100%',
+          }}>
+            <button
+              type="button"
+              id="theme-toggle-sidebar-btn"
+              onClick={toggleTheme}
+              title={theme === 'light' ? 'Tukar ke Mod Malam' : 'Tukar ke Mod Cerah'}
+              aria-label={theme === 'light' ? 'Tukar ke Mod Malam' : 'Tukar ke Mod Cerah'}
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                padding: '0.5rem',
+                width: isSidebarCollapsed ? '100%' : '38px',
+                height: '38px',
+                borderRadius: '0.5rem',
+                background: theme === 'light' ? 'rgba(15, 23, 42, 0.08)' : '#1e293b',
+                border: theme === 'light' ? '1px solid rgba(15, 23, 42, 0.15)' : '1px solid #334155',
+                color: '#facc15',
+                cursor: 'pointer',
+                flexShrink: 0,
+                fontSize: '1.05rem',
+                lineHeight: 1,
+                transition: 'background 0.15s ease, transform 0.15s ease',
+              }}
+            >
+              {theme === 'light' ? '☀️' : '🌙'}
+            </button>
+            <button
+              id="logout-btn"
+              onClick={logout}
+              className="btn btn-secondary btn-logout"
+              title="Keluar Sistem"
+              style={{ flex: 1, width: isSidebarCollapsed ? '100%' : undefined }}
+            >
+              {isSidebarCollapsed ? '🚪' : 'Keluar Sistem'}
+            </button>
+          </div>
         </div>
       </aside>
 
@@ -1181,17 +1209,6 @@ export const DashboardPage: React.FC = () => {
             </div>
           </div>
           <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', flexWrap: 'wrap' }}>
-            <button
-              type="button"
-              id="theme-toggle-header-btn"
-              className="theme-toggle-btn"
-              onClick={toggleTheme}
-              title={theme === 'light' ? 'Tukar ke Mod Malam (🌙)' : 'Tukar ke Mod Pagi (☀️)'}
-              aria-label="Tukar Tema Pagi / Malam"
-            >
-              <span className="theme-toggle-icon">{theme === 'light' ? '☀️' : '🌙'}</span>
-              <span className="theme-toggle-text">{theme === 'light' ? 'Mod Pagi' : 'Mod Malam'}</span>
-            </button>
             <div className="store-indicator">
               <div className="store-indicator-dot"></div>
               <span className="store-indicator-text">{user.selectedStore}</span>
