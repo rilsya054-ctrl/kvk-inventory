@@ -812,9 +812,6 @@ export const RegisterPage: React.FC = () => {
                 <label htmlFor="login-pin-input" style={{ fontWeight: 600, fontSize: '0.85rem', color: 'var(--text-secondary)' }}>
                   Masukkan PIN 4-Digit
                 </label>
-                <span style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>
-                  (Lalai: 1234)
-                </span>
               </div>
               <input
                 id="login-pin-input"
