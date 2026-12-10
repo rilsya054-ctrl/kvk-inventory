@@ -67,7 +67,7 @@ const TEMPLATE_HEADERS = [
 ];
 
 const TEMPLATE_SAMPLE_ROWS = [
-  [1, 'Leak Detector Refrigerant Gas', 'INF', 'Rak Logam 1', 4, 'unit', 'Tersedia'],
+  [1, 'Leak Detector Refrigerant Gas', 'AKT', 'Rak Logam 1', 4, 'unit', 'Tersedia'],
   [2, 'Spanar Kombinasi 10mm', 'AT', 'Rak Logam 2', 10, 'unit', 'Tersedia'],
   [3, 'Pita Elektrik 3M', 'AKE', 'Rak Logam 3', 3, 'roll', 'Stok Rendah'],
   [4, 'Gas Pendingin R32 (Silinder)', 'KGM', 'Rak Khas Gas', 0, 'tong', 'Kehabisan Stok'],
@@ -240,26 +240,157 @@ const resolveHeaderField = (header: string): TargetField | null => {
   return null;
 };
 
-// ─── Template Download ────────────────────────────────────────────────────────
+// ─── Template Download (ExcelJS with Native Data Validation Dropdowns) ────────
 
-const downloadTemplate = async () => {
-  const XLSX = await import('xlsx');
-  const ws = XLSX.utils.aoa_to_sheet([TEMPLATE_HEADERS, ...TEMPLATE_SAMPLE_ROWS]);
+const TEMPLATE_UNIT_LIST = [
+  'unit',
+  'set',
+  'kotak',
+  'pcs',
+  'meter',
+  'liter',
+  'botol',
+  'gulung',
+  'batang',
+  'pasang',
+  'roll',
+  'tong',
+  'biji',
+  'keping',
+];
+
+const downloadTemplate = async (workshop?: string) => {
+  const ExcelJSModule = await import('exceljs');
+  const ExcelJS = ExcelJSModule.default ?? ExcelJSModule;
+  const workbook = new ExcelJS.Workbook();
+  workbook.creator = 'KV Inventori';
+  workbook.created = new Date();
+
+  const ws = workbook.addWorksheet('Inventori', {
+    views: [{ state: 'frozen', ySplit: 1 }],
+  });
 
   // Column widths: 7 Lajur Rasmi (BIL hingga STATUS)
-  ws['!cols'] = [
-    { wch: 6 },  // A: BIL
-    { wch: 32 }, // B: NAMA ALATAN
-    { wch: 14 }, // C: KATEGORI
-    { wch: 18 }, // D: KEDUDUKAN
-    { wch: 14 }, // E: BAKI STOK
-    { wch: 10 }, // F: UNIT
-    { wch: 18 }, // G: STATUS
+  ws.columns = [
+    { header: TEMPLATE_HEADERS[0], key: 'bil', width: 8 },
+    { header: TEMPLATE_HEADERS[1], key: 'nama', width: 34 },
+    { header: TEMPLATE_HEADERS[2], key: 'kategori', width: 16 },
+    { header: TEMPLATE_HEADERS[3], key: 'kedudukan', width: 20 },
+    { header: TEMPLATE_HEADERS[4], key: 'baki', width: 14 },
+    { header: TEMPLATE_HEADERS[5], key: 'unit', width: 14 },
+    { header: TEMPLATE_HEADERS[6], key: 'status', width: 18 },
   ];
 
-  const wb = XLSX.utils.book_new();
-  XLSX.utils.book_append_sheet(wb, ws, 'Inventori');
-  XLSX.writeFile(wb, 'Template_Inventori_KV.xlsx');
+  // Style Row 1 (headers): bold white text on dark navy fill
+  const headerRow = ws.getRow(1);
+  headerRow.height = 24;
+  headerRow.eachCell((cell) => {
+    cell.font = { bold: true, color: { argb: 'FFFFFFFF' }, size: 11 };
+    cell.fill = {
+      type: 'pattern',
+      pattern: 'solid',
+      fgColor: { argb: 'FF1E293B' },
+    };
+    cell.alignment = { vertical: 'middle', horizontal: 'center' };
+    cell.border = {
+      bottom: { style: 'medium', color: { argb: 'FF0F766E' } },
+    };
+  });
+
+  // Add sample rows (Rows 2..5)
+  TEMPLATE_SAMPLE_ROWS.forEach((row) => {
+    const added = ws.addRow(row);
+    added.eachCell((cell, colNumber) => {
+      cell.alignment = {
+        vertical: 'middle',
+        horizontal: colNumber === 1 || colNumber === 5 ? 'center' : 'left',
+      };
+    });
+  });
+
+  // Build valid category code list from active workshop + defaults
+  const workshopCats = workshop
+    ? getWorkshopCategories(workshop as Parameters<typeof getWorkshopCategories>[0])
+    : [];
+  const mergedCatEntries = new Map<string, string>();
+  KATEGORI_LIST.forEach(([code, label]) => mergedCatEntries.set(code.toUpperCase(), label));
+  workshopCats.forEach((c) => mergedCatEntries.set(c.code.toUpperCase(), c.label));
+  const categoryCodes = Array.from(mergedCatEntries.keys());
+
+  const categoryCsv = categoryCodes.join(',');
+  const unitCsv = TEMPLATE_UNIT_LIST.join(',');
+  const statusCsv = 'Tersedia,Stok Rendah,Kehabisan Stok';
+
+  // Apply Excel Data Validation dropdowns to Rows 2..500
+  for (let rowIdx = 2; rowIdx <= 500; rowIdx++) {
+    // Column C: KATEGORI (strict dropdown)
+    ws.getCell(rowIdx, 3).dataValidation = {
+      type: 'list',
+      allowBlank: false,
+      showErrorMessage: true,
+      errorStyle: 'error',
+      errorTitle: 'Kategori Tidak Sah / Invalid Category',
+      error: `Sila pilih kod kategori daripada dropdown (${categoryCsv}).`,
+      formulae: [`"${categoryCsv}"`],
+    };
+
+    // Column F: UNIT (dropdown with custom values allowed)
+    ws.getCell(rowIdx, 6).dataValidation = {
+      type: 'list',
+      allowBlank: true,
+      showErrorMessage: false,
+      formulae: [`"${unitCsv}"`],
+    };
+
+    // Column G: STATUS (helpful dropdown)
+    ws.getCell(rowIdx, 7).dataValidation = {
+      type: 'list',
+      allowBlank: true,
+      showErrorMessage: false,
+      formulae: [`"${statusCsv}"`],
+    };
+  }
+
+  // Instruction / Reference sheet
+  const guideSheet = workbook.addWorksheet('Panduan & Instructions');
+  guideSheet.columns = [
+    { header: 'Medan / Field', width: 22 },
+    { header: 'Peraturan / Rules (BM & EN)', width: 68 },
+  ];
+  const guideHeader = guideSheet.getRow(1);
+  guideHeader.height = 22;
+  guideHeader.eachCell((cell) => {
+    cell.font = { bold: true, color: { argb: 'FFFFFFFF' }, size: 11 };
+    cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF0F766E' } };
+    cell.alignment = { vertical: 'middle', horizontal: 'left' };
+  });
+
+  const guideRows: [string, string][] = [
+    ['BIL', 'Nombor urutan baris (cth: 1, 2, 3...). / Row sequence number.'],
+    ['NAMA ALATAN', 'Nama penuh alatan atau bahan (wajib diisi). / Full item or material name (required).'],
+    ['KATEGORI', 'Pilih kod kategori daripada dropdown pada lajur C (wajib sah). / Select a valid category code from the dropdown in column C (strict).'],
+    ['KEDUDUKAN', 'Lokasi rak atau stor simpanan (cth: Rak Logam 1). / Rack or storage location.'],
+    ['BAKI STOK', 'Nombor bulat kuantiti stok semasa (cth: 4). / Whole number for current stock quantity.'],
+    ['UNIT', 'Pilih daripada dropdown (unit, set, kotak, pcs, meter, liter, botol, gulung, batang, pasang) atau taip unit lain jika perlu. / Select from dropdown or type custom unit.'],
+    ['STATUS', 'Pilihan: Tersedia, Stok Rendah, atau Kehabisan Stok. / Optional status label.'],
+    ['', ''],
+    ['Kod Kategori / Category Codes', 'Rujukan Penuh / Full Reference'],
+    ...Array.from(mergedCatEntries.entries()).map(([code, label]): [string, string] => [code, label]),
+  ];
+  guideRows.forEach((r) => guideSheet.addRow(r));
+
+  const buffer = await workbook.xlsx.writeBuffer();
+  const blob = new Blob([buffer], {
+    type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+  });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = 'Template_Inventori_KV.xlsx';
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  URL.revokeObjectURL(url);
 };
 
 // ─── InlineNumber ─────────────────────────────────────────────────────────────
@@ -814,7 +945,7 @@ export const ExcelImportModal: React.FC<ExcelImportModalProps> = ({ onClose }) =
             <button
               className="btn btn-outline"
               style={{ fontSize: '0.75rem', padding: '0.4rem 0.85rem', display: 'flex', alignItems: 'center', gap: '0.4rem', whiteSpace: 'nowrap' }}
-              onClick={downloadTemplate}
+              onClick={() => downloadTemplate(user?.workshop)}
               title="Muat turun fail template Excel dengan header rasmi"
             >
               ⬇️ {t('import_download_template')}
