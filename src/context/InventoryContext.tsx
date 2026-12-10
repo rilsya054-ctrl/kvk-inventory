@@ -61,6 +61,7 @@ interface InventoryContextType {
   returnItems: (id: string, returnQty?: number, note?: string) => void;
   clearNotifications: () => void;
   readNotificationIds: string[];
+  dismissedNotificationIds: string[];
   markNotificationAsRead: (id: string) => void;
   markAllNotificationsAsRead: (ids: string[]) => void;
   transferStock: (sourceItemId: string, targetStore: string, quantity: number, catatan?: string) => void;
@@ -103,6 +104,17 @@ export const InventoryProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       const saved = sessionStorage.getItem('kv_user');
       const parsedUser = saved ? (JSON.parse(saved) as User) : null;
       const key = parsedUser?.id ? `kv_read_notifications_${parsedUser.id}` : 'kv_read_notifications_guest';
+      const raw = localStorage.getItem(key);
+      return raw ? (JSON.parse(raw) as string[]) : [];
+    } catch {
+      return [];
+    }
+  });
+  const [dismissedNotificationIds, setDismissedNotificationIds] = useState<string[]>(() => {
+    try {
+      const saved = sessionStorage.getItem('kv_user');
+      const parsedUser = saved ? (JSON.parse(saved) as User) : null;
+      const key = parsedUser?.id ? `kv_dismissed_notifications_${parsedUser.id}` : 'kv_dismissed_notifications_guest';
       const raw = localStorage.getItem(key);
       return raw ? (JSON.parse(raw) as string[]) : [];
     } catch {
@@ -1501,6 +1513,10 @@ export const InventoryProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     ? `kv_read_notifications_${user.id}`
     : 'kv_read_notifications_guest';
 
+  const dismissedNotifStorageKey = user?.id
+    ? `kv_dismissed_notifications_${user.id}`
+    : 'kv_dismissed_notifications_guest';
+
   useEffect(() => {
     try {
       const raw = localStorage.getItem(readNotifStorageKey);
@@ -1509,6 +1525,36 @@ export const InventoryProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       setReadNotificationIds([]);
     }
   }, [readNotifStorageKey]);
+
+  useEffect(() => {
+    try {
+      const raw = localStorage.getItem(dismissedNotifStorageKey);
+      setDismissedNotificationIds(raw ? (JSON.parse(raw) as string[]) : []);
+    } catch {
+      setDismissedNotificationIds([]);
+    }
+  }, [dismissedNotifStorageKey]);
+
+  const syncUserNotificationColumn = useCallback((ids: string[], column: 'read_by' | 'dismissed_by') => {
+    if (!isSupabaseConfigured || !user?.id || ids.length === 0) return;
+    const uid = user.id;
+    const targetIds = new Set(ids);
+    const matchingNotifs = notifications.filter(n => targetIds.has(n.id));
+    matchingNotifs.forEach(n => {
+      const existing = column === 'read_by' ? (n.readBy ?? []) : (n.dismissedBy ?? []);
+      if (existing.includes(uid)) return;
+      const nextArr = [...existing, uid];
+      supabase
+        .from('kv_notifications')
+        .update({ [column]: nextArr })
+        .eq('id', n.id)
+        .then(({ error }) => {
+          if (error && !error.message.includes('column') && !error.message.includes('schema cache')) {
+            console.error(`[Supabase] Update ${column} error:`, error.message);
+          }
+        });
+    });
+  }, [user?.id, notifications]);
 
   const markNotificationAsRead = useCallback((id: string) => {
     setReadNotificationIds(prev => {
@@ -1521,7 +1567,8 @@ export const InventoryProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       }
       return next;
     });
-  }, [readNotifStorageKey]);
+    syncUserNotificationColumn([id], 'read_by');
+  }, [readNotifStorageKey, syncUserNotificationColumn]);
 
   const markAllNotificationsAsRead = useCallback((ids: string[]) => {
     if (ids.length === 0) return;
@@ -1536,18 +1583,34 @@ export const InventoryProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       }
       return next;
     });
-  }, [readNotifStorageKey]);
+    syncUserNotificationColumn(ids, 'read_by');
+  }, [readNotifStorageKey, syncUserNotificationColumn]);
 
   const clearNotifications = () => {
     if (!user) return;
     const store = user.selectedStore;
     const workshop = user.workshop;
-    setNotifications(prev => prev.filter(n => !(n.store === store && n.workshop === workshop)));
-    if (isSupabaseConfigured) {
-      supabase.from('kv_notifications').delete().eq('store', store).eq('workshop', workshop).then(({ error }) => {
-        if (error) console.error('[Supabase] Clear notifications error:', error.message);
-      });
-    }
+    const isInduk = store === STOR_INDUK;
+    const idsToDismiss = notifications
+      .filter(n => n.workshop === workshop && (isInduk || n.store === store))
+      .map(n => n.id);
+
+    if (idsToDismiss.length === 0) return;
+
+    setDismissedNotificationIds(prev => {
+      const missing = idsToDismiss.filter(id => !prev.includes(id));
+      if (missing.length === 0) return prev;
+      const next = [...prev, ...missing].slice(-500);
+      try {
+        localStorage.setItem(dismissedNotifStorageKey, JSON.stringify(next));
+      } catch {
+        // ignore quota errors
+      }
+      return next;
+    });
+
+    markAllNotificationsAsRead(idsToDismiss);
+    syncUserNotificationColumn(idsToDismiss, 'dismissed_by');
   };
 
   const transferStock = (sourceItemId: string, targetStore: string, quantity: number, catatan?: string) => {
@@ -1842,6 +1905,7 @@ export const InventoryProvider: React.FC<{ children: React.ReactNode }> = ({ chi
         returnItems,
         clearNotifications,
         readNotificationIds,
+        dismissedNotificationIds,
         markNotificationAsRead,
         markAllNotificationsAsRead,
         transferStock,

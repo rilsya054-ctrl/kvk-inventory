@@ -86,6 +86,8 @@ export interface Notification {
   type: 'tambah' | 'pinjam' | 'lulus' | 'pulang' | 'stok_rendah';
   store: string;
   workshop: WorkshopType;
+  dismissedBy?: string[];
+  readBy?: string[];
 }
 
 export type AuditLogType = 'TAMBAH' | 'KEMASKINI' | 'PADAM' | 'PINDAH';

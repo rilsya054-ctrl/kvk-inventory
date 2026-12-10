@@ -90,6 +90,7 @@ export const DashboardPage: React.FC = () => {
     transactions,
     notifications,
     readNotificationIds,
+    dismissedNotificationIds,
     markNotificationAsRead,
     markAllNotificationsAsRead,
     auditLogs,
@@ -383,16 +384,18 @@ export const DashboardPage: React.FC = () => {
     const isInduk = user.selectedStore === STOR_INDUK;
     const unreadIds = notifications
       .filter((n) =>
-        isInduk
+        !dismissedNotificationIds.includes(n.id) &&
+        !(user.id && n.dismissedBy?.includes(user.id)) &&
+        (isInduk
           ? n.workshop === user.workshop
-          : n.store === user.selectedStore && n.workshop === user.workshop
+          : n.store === user.selectedStore && n.workshop === user.workshop)
       )
-      .filter((n) => !readNotificationIds.includes(n.id))
+      .filter((n) => !readNotificationIds.includes(n.id) && !(user.id && n.readBy?.includes(user.id)))
       .map((n) => n.id);
     if (unreadIds.length > 0) {
       markAllNotificationsAsRead(unreadIds);
     }
-  }, [activeTab, user, notifications, readNotificationIds, markAllNotificationsAsRead]);
+  }, [activeTab, user, notifications, readNotificationIds, dismissedNotificationIds, markAllNotificationsAsRead]);
 
   if (!user || !user.selectedStore) return null;
 
@@ -481,15 +484,17 @@ export const DashboardPage: React.FC = () => {
       : t.store === user.selectedStore && t.workshop === user.workshop
   );
 
-  // Filter notifications
+  // Filter notifications (scoped per user.id so clearing/reading never affects other users)
   const filteredNotifications = notifications.filter((n) =>
-    isStorInduk
+    !dismissedNotificationIds.includes(n.id) &&
+    !(user.id && n.dismissedBy?.includes(user.id)) &&
+    (isStorInduk
       ? n.workshop === user.workshop
-      : n.store === user.selectedStore && n.workshop === user.workshop
+      : n.store === user.selectedStore && n.workshop === user.workshop)
   );
 
   const unreadNotificationsCount = filteredNotifications.filter(
-    (n) => !readNotificationIds.includes(n.id)
+    (n) => !readNotificationIds.includes(n.id) && !(user.id && n.readBy?.includes(user.id))
   ).length;
 
   // Calculate statistics

@@ -93,6 +93,8 @@ export const mapNotificationFromDb = (row: Record<string, unknown>): Notificatio
   type: row.type as Notification['type'],
   store: String(row.store),
   workshop: row.workshop as Notification['workshop'],
+  dismissedBy: Array.isArray(row.dismissed_by) ? row.dismissed_by.map(String) : undefined,
+  readBy: Array.isArray(row.read_by) ? row.read_by.map(String) : undefined,
 });
 
 export const mapNotificationToDb = (n: Notification) => ({
