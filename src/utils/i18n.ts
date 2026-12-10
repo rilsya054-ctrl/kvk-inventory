@@ -19,10 +19,11 @@ export const translateRole = (lang: Language, role: string): string => {
 };
 
 export const translateStoreName = (lang: Language, storeName: string): string => {
-  if (lang === 'en' && storeName === 'Stor Induk (Semua Stor)') {
+  if (lang === 'ms' || !storeName) return storeName;
+  if (storeName === 'Stor Induk (Semua Stor)') {
     return 'Main Store (All Stores)';
   }
-  return storeName;
+  return storeName.replace(/^Stor Bengkel\b/i, 'Workshop Store');
 };
 
 export const formatDisplayTimestamp = (lang: Language, ts: string): string => {

@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useInventory } from '../context/InventoryContext';
 import { useLanguage } from '../context/LanguageContext';
-import { translateRole, translateNotificationMessage, translateStoreName, formatDisplayTimestamp } from '../utils/i18n';
+import { translateRole, translateNotificationMessage, translateStoreName, translateWorkshop, formatDisplayTimestamp } from '../utils/i18n';
 import { LanguageToggle } from './LanguageToggle';
 import type { InventoryItem, Transaction, UserAccount } from '../types';
 import { STOR_INDUK } from '../types';
@@ -1223,10 +1223,10 @@ export const DashboardPage: React.FC = () => {
                   : activeTab === 'notifikasi'
                   ? t('header_notifications')
                   : activeTab === 'ahli'
-                  ? `${t('header_members')} - ${user.workshop}`
+                  ? `${t('header_members')} - ${translateWorkshop(lang, user.workshop)}`
                   : t('header_settings')}
               </h2>
-              <p>{user.workshop} / {translateStoreName(lang, user.selectedStore)}</p>
+              <p>{translateWorkshop(lang, user.workshop)} / {translateStoreName(lang, user.selectedStore)}</p>
             </div>
           </div>
           <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', flexWrap: 'wrap' }}>
@@ -1684,7 +1684,7 @@ export const DashboardPage: React.FC = () => {
                                         ) : (
                                           <div style={{ display: 'flex', flexDirection: 'column', gap: '0.15rem' }}>
                                             <span className="status-badge approved" style={{ fontSize: '0.68rem', padding: '0.15rem 0.45rem', width: 'fit-content' }}>
-                                              DIPINJAM
+                                              {t('hist_status_borrowed')}
                                             </span>
                                             <span style={{ fontSize: '0.74rem', color: 'var(--warning)' }}>
                                               {loan.tarikhJangkaPulang || '-'}
@@ -3215,12 +3215,12 @@ export const DashboardPage: React.FC = () => {
                                   <td data-label="Stor" style={{ fontSize: '0.82rem' }}>
                                     {log.type === 'PINDAH' ? (
                                       <span>
-                                        <span style={{ color: '#a78bfa' }}>{log.store}</span>
+                                        <span style={{ color: '#a78bfa' }}>{translateStoreName(lang, log.store)}</span>
                                         <span style={{ color: 'var(--text-muted)', margin: '0 0.3rem' }}>→</span>
-                                        <span style={{ color: '#34d399' }}>{log.targetStore}</span>
+                                        <span style={{ color: '#34d399' }}>{translateStoreName(lang, log.targetStore || '')}</span>
                                       </span>
                                     ) : (
-                                      <span style={{ color: 'var(--text-secondary)' }}>{log.store}</span>
+                                      <span style={{ color: 'var(--text-secondary)' }}>{translateStoreName(lang, log.store)}</span>
                                     )}
                                   </td>
                                   <td data-label="Oleh">
@@ -3306,7 +3306,7 @@ export const DashboardPage: React.FC = () => {
             }}>
               <div>
                 <h3 className="section-title" style={{ margin: 0, display: 'flex', alignItems: 'center', gap: '0.6rem' }}>
-                  <span>👥</span> {t('members_title')} - {user.workshop}
+                  <span>👥</span> {t('members_title')} - {translateWorkshop(lang, user.workshop)}
                 </h3>
                 <p style={{ margin: '0.35rem 0 0 0', color: 'var(--text-secondary)', fontSize: '0.88rem' }}>
                   {t('members_desc')}
@@ -4069,7 +4069,7 @@ export const DashboardPage: React.FC = () => {
                     <input
                       type="text"
                       disabled
-                      value={user.workshop}
+                      value={translateWorkshop(lang, user.workshop)}
                       className="input-field"
                       style={{ width: '100%', boxSizing: 'border-box', opacity: 0.7, cursor: 'not-allowed', background: 'rgba(255,255,255,0.05)' }}
                     />
@@ -4215,7 +4215,7 @@ export const DashboardPage: React.FC = () => {
                   <div>
                     <h2 className="modal-title" style={{ margin: 0, fontSize: '1.25rem' }}>{t('modal_add_title')}</h2>
                     <p style={{ margin: 0, fontSize: '0.78rem', color: 'var(--text-muted)' }}>
-                      {user.selectedStore} · {user.workshop}
+                      {translateStoreName(lang, user.selectedStore)} · {translateWorkshop(lang, user.workshop)}
                     </p>
                   </div>
                 </div>
@@ -4517,7 +4517,7 @@ export const DashboardPage: React.FC = () => {
                   <div>
                     <h2 className="modal-title" style={{ margin: 0, fontSize: '1.25rem' }}>{t('modal_edit_title')}</h2>
                     <p style={{ margin: 0, fontSize: '0.78rem', color: 'var(--text-muted)' }}>
-                      {user.selectedStore} · {user.workshop}
+                      {translateStoreName(lang, user.selectedStore)} · {translateWorkshop(lang, user.workshop)}
                     </p>
                   </div>
                 </div>
@@ -4973,7 +4973,7 @@ export const DashboardPage: React.FC = () => {
                 fontSize: '0.88rem',
                 lineHeight: 1.5,
               }}>
-                {t('delete_confirm_question', { name: deleteModalItem.name, store: deleteModalItem.store })}
+                {t('delete_confirm_question', { name: deleteModalItem.name, store: translateStoreName(lang, deleteModalItem.store) })}
                 <div style={{ fontSize: '0.8rem', color: 'var(--text-secondary)', marginTop: '0.3rem' }}>
                   {t('delete_confirm_subtext', { qty: deleteModalItem.quantity, unit: deleteModalItem.unit })}
                 </div>
@@ -5177,12 +5177,12 @@ export const DashboardPage: React.FC = () => {
 
               <div>
                 <label style={{ display: 'block', marginBottom: '0.4rem', fontSize: '0.88rem', fontWeight: 600 }}>
-                  Bengkel (Ditetapkan Mengikut Bengkel Semasa)
+                  {lang === 'en' ? 'Workshop (Assigned to Current Workshop)' : 'Bengkel (Ditetapkan Mengikut Bengkel Semasa)'}
                 </label>
                 <input
                   type="text"
                   disabled
-                  value={user.workshop}
+                  value={translateWorkshop(lang, user.workshop)}
                   className="input-field"
                   style={{ width: '100%', boxSizing: 'border-box', opacity: 0.7, cursor: 'not-allowed', background: 'rgba(255,255,255,0.05)' }}
                 />
@@ -5194,14 +5194,14 @@ export const DashboardPage: React.FC = () => {
                   className="btn btn-secondary"
                   onClick={() => setIsAddMemberModalOpen(false)}
                 >
-                  Batal
+                  {lang === 'en' ? 'Cancel' : 'Batal'}
                 </button>
                 <button
                   type="submit"
                   className="btn btn-primary"
                   style={{ fontWeight: 600 }}
                 >
-                  Daftar Ahli
+                  {lang === 'en' ? 'Register Member' : 'Daftar Ahli'}
                 </button>
               </div>
             </form>

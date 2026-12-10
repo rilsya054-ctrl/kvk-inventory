@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useInventory } from '../context/InventoryContext';
 import { useLanguage } from '../context/LanguageContext';
-import { translateRole } from '../utils/i18n';
+import { formatDisplayTimestamp, translateRole, translateStoreName, translateWorkshop } from '../utils/i18n';
 import type { InventoryItem, PendingTransfer } from '../types';
 import { WORKSHOP_STORES } from '../types';
 
@@ -39,10 +39,26 @@ const IconTransfer = () => (
 
 // ── StatusBadge ───────────────────────────────────────────────────────────────
 const StatusBadge: React.FC<{ status: PendingTransfer['status'] }> = ({ status }) => {
+  const { lang } = useLanguage();
   const cfg = {
-    'Menunggu Kelulusan': { bg: '#78350f', text: '#fde68a', border: '#b45309', label: 'Menunggu Kelulusan' },
-    'Diluluskan':         { bg: '#064e3b', text: '#6ee7b7', border: '#059669', label: 'Diluluskan' },
-    'Ditolak':            { bg: '#7f1d1d', text: '#fca5a5', border: '#dc2626', label: 'Ditolak' },
+    'Menunggu Kelulusan': {
+      bg: '#78350f',
+      text: '#fde68a',
+      border: '#b45309',
+      label: lang === 'en' ? 'PENDING APPROVAL' : 'Menunggu Kelulusan',
+    },
+    'Diluluskan': {
+      bg: '#064e3b',
+      text: '#6ee7b7',
+      border: '#059669',
+      label: lang === 'en' ? 'APPROVED' : 'Diluluskan',
+    },
+    'Ditolak': {
+      bg: '#7f1d1d',
+      text: '#fca5a5',
+      border: '#dc2626',
+      label: lang === 'en' ? 'REJECTED' : 'Ditolak',
+    },
   }[status];
 
   return (
@@ -187,7 +203,7 @@ const TransferModal: React.FC<TransferModalProps> = ({ isOpen, onClose, item = n
                   {t('transfer_title')}
                 </h2>
                 <p style={{ margin: 0, fontSize: '0.7rem', color: '#94a3b8' }}>
-                  {workshopType}
+                  {translateWorkshop(lang, workshopType)}
                 </p>
               </div>
             </div>
@@ -326,7 +342,7 @@ const TransferModal: React.FC<TransferModalProps> = ({ isOpen, onClose, item = n
                         {item.quantity} {item.unit}
                       </strong>
                     </span>
-                    <span style={{ fontSize: '0.72rem', color: '#94a3b8' }}>{t('transfer_source_store_label')} <strong style={{ color: '#cbd5e1' }}>{item.store}</strong></span>
+                    <span style={{ fontSize: '0.72rem', color: '#94a3b8' }}>{t('transfer_source_store_label')} <strong style={{ color: '#cbd5e1' }}>{translateStoreName(lang, item.store)}</strong></span>
                   </div>
                 </div>
 
@@ -353,7 +369,7 @@ const TransferModal: React.FC<TransferModalProps> = ({ isOpen, onClose, item = n
                     >
                       <option value="">{t('transfer_target_placeholder')}</option>
                       {availableStores.map(s => (
-                        <option key={s} value={s} style={{ background: '#0f172a', color: '#f1f5f9' }}>{s}</option>
+                        <option key={s} value={s} style={{ background: '#0f172a', color: '#f1f5f9' }}>{translateStoreName(lang, s)}</option>
                       ))}
                     </select>
                   )}
@@ -363,9 +379,9 @@ const TransferModal: React.FC<TransferModalProps> = ({ isOpen, onClose, item = n
                 {targetStore && (
                   <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginBottom: '1rem', color: '#6366f1' }}>
                     <div style={{ flex: 1, height: '1px', background: '#1e293b' }} />
-                    <span style={{ fontSize: '0.7rem', color: '#6366f1' }}>{item.store}</span>
+                    <span style={{ fontSize: '0.7rem', color: '#6366f1' }}>{translateStoreName(lang, item.store)}</span>
                     <IconArrow />
-                    <span style={{ fontSize: '0.7rem', color: '#10b981', fontWeight: 700 }}>{targetStore}</span>
+                    <span style={{ fontSize: '0.7rem', color: '#10b981', fontWeight: 700 }}>{translateStoreName(lang, targetStore)}</span>
                     <div style={{ flex: 1, height: '1px', background: '#1e293b' }} />
                   </div>
                 )}
@@ -548,18 +564,18 @@ const TransferModal: React.FC<TransferModalProps> = ({ isOpen, onClose, item = n
                           📦 {transfer.quantity} {transfer.unit}
                         </span>
                         <span style={{ fontSize: '0.72rem', background: '#0f172a', color: '#94a3b8', borderRadius: '0.3rem', padding: '0.2rem 0.5rem', border: '1px solid #334155' }}>
-                          {transfer.sourceStore}
+                          {translateStoreName(lang, transfer.sourceStore)}
                         </span>
                         <span style={{ fontSize: '0.72rem', color: '#6366f1' }}>→</span>
                         <span style={{ fontSize: '0.72rem', background: '#0f172a', color: '#10b981', borderRadius: '0.3rem', padding: '0.2rem 0.5rem', border: '1px solid #065f46' }}>
-                          {transfer.targetStore}
+                          {translateStoreName(lang, transfer.targetStore)}
                         </span>
                       </div>
 
                       <div style={{ display: 'flex', gap: '0.5rem', justifyContent: 'space-between', alignItems: 'center' }}>
                         <div>
                           <p style={{ margin: 0, fontSize: '0.68rem', color: '#64748b' }}>
-                            Dimohon oleh <strong style={{ color: '#94a3b8' }}>{transfer.requestedBy}</strong> · {transfer.timestamp}
+                            {lang === 'en' ? 'Requested by' : 'Dimohon oleh'} <strong style={{ color: '#94a3b8' }}>{transfer.requestedBy}</strong> · {formatDisplayTimestamp(lang, transfer.timestamp)}
                           </p>
                           {transfer.catatan && (
                             <p style={{ margin: '0.2rem 0 0', fontSize: '0.7rem', color: '#94a3b8', fontStyle: 'italic' }}>
@@ -583,7 +599,7 @@ const TransferModal: React.FC<TransferModalProps> = ({ isOpen, onClose, item = n
                               onMouseEnter={e => e.currentTarget.style.background = '#991b1b'}
                               onMouseLeave={e => e.currentTarget.style.background = '#7f1d1d'}
                             >
-                              <IconX /> Tolak
+                              <IconX /> {lang === 'en' ? 'Reject' : 'Tolak'}
                             </button>
                             <button
                               onClick={() => approveTransfer(transfer.id)}
@@ -597,7 +613,7 @@ const TransferModal: React.FC<TransferModalProps> = ({ isOpen, onClose, item = n
                               onMouseEnter={e => e.currentTarget.style.background = '#065f46'}
                               onMouseLeave={e => e.currentTarget.style.background = '#064e3b'}
                             >
-                              <IconCheck /> Luluskan
+                              <IconCheck /> {lang === 'en' ? 'Approve' : 'Luluskan'}
                             </button>
                           </div>
                         )}

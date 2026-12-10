@@ -1,7 +1,7 @@
 import React from 'react';
 import { useInventory } from '../context/InventoryContext';
 import { useLanguage } from '../context/LanguageContext';
-import { translateRole } from '../utils/i18n';
+import { translateRole, translateStoreName, translateWorkshop } from '../utils/i18n';
 import { LanguageToggle } from './LanguageToggle';
 import { WORKSHOP_STORES } from '../types';
 
@@ -76,12 +76,12 @@ export const StoreSelectPage: React.FC = () => {
           aria-label="Tukar Tema Pagi / Malam"
         >
           <span className="theme-toggle-icon">{theme === 'light' ? '☀️' : '🌙'}</span>
-          <span className="theme-toggle-text">{theme === 'light' ? 'Mod Pagi' : 'Mod Malam'}</span>
+          <span className="theme-toggle-text">{theme === 'light' ? (lang === 'en' ? 'Light Mode' : 'Mod Pagi') : (lang === 'en' ? 'Dark Mode' : 'Mod Malam')}</span>
         </button>
       </div>
       <div className="store-container">
         <div className="store-header">
-          <span className="workshop-badge">{user.workshop}</span>
+          <span className="workshop-badge">{translateWorkshop(lang, user.workshop)}</span>
           <h2 style={{ marginTop: '1rem' }}>{t('store_select_title')}</h2>
           <p style={{ color: 'var(--text-secondary)' }}>
             {t('store_select_welcome', { name: user.name, role: translateRole(lang, user.role) })}
@@ -97,7 +97,7 @@ export const StoreSelectPage: React.FC = () => {
             >
               <div>
                 <div className="store-card-icon">{getStoreIcon(store)}</div>
-                <h3>{store}</h3>
+                <h3>{translateStoreName(lang, store)}</h3>
                 <p>{getStoreDescription(store)}</p>
               </div>
               <div className="store-card-arrow">
