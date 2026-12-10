@@ -1461,18 +1461,18 @@ export const DashboardPage: React.FC = () => {
               <div className="glass-panel" style={{ padding: '1.75rem', display: 'flex', flexDirection: 'column' }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.25rem', flexWrap: 'wrap', gap: '0.5rem' }}>
                   <h3 className="section-title" style={{ margin: 0 }}>
-                    <span>⚠️</span> Stok Perlu Ditambah
+                    <span>⚠️</span> {t('dash_low_stock_title')}
                   </h3>
                   <span style={{ fontSize: '0.8rem', color: lowStockItems.length > 0 ? '#f87171' : 'var(--text-muted)', fontWeight: lowStockItems.length > 0 ? 700 : 400 }}>
-                    {lowStockItems.length > 0 ? `${lowStockItems.length} item perlukan perhatian` : 'Semua stok mencukupi'}
+                    {lowStockItems.length > 0 ? t('dash_low_stock_attention', { count: lowStockItems.length }) : t('dash_low_stock_ok')}
                   </span>
                 </div>
 
                 {lowStockItems.length === 0 ? (
                   <div className="empty-state" style={{ padding: '2.5rem 1rem', flex: 1, display: 'flex', flexDirection: 'column', justifyContent: 'center' }}>
                     <span style={{ fontSize: '2.5rem' }}>✅</span>
-                    <h4 style={{ margin: '0.5rem 0 0.25rem 0', color: 'var(--success)' }}>Semua Stok Mencukupi</h4>
-                    <p style={{ fontSize: '0.85rem', color: 'var(--text-secondary)' }}>Tiada alatan atau barang luak di bawah paras had stok minimum.</p>
+                    <h4 style={{ margin: '0.5rem 0 0.25rem 0', color: 'var(--success)' }}>{t('dash_low_stock_ok_title')}</h4>
+                    <p style={{ fontSize: '0.85rem', color: 'var(--text-secondary)' }}>{t('dash_low_stock_ok_desc')}</p>
                   </div>
                 ) : (
                   <div style={{ display: 'flex', flexDirection: 'column', flex: 1 }}>
@@ -1480,10 +1480,10 @@ export const DashboardPage: React.FC = () => {
                       <table className="custom-table" style={{ fontSize: '0.85rem' }}>
                         <thead>
                           <tr>
-                            <th>Barang</th>
-                            <th>Baki / Had Min</th>
-                            <th>Status</th>
-                            <th style={{ textAlign: 'right' }}>Tindakan</th>
+                            <th>{t('dash_col_item')}</th>
+                            <th>{t('dash_col_balance_min')}</th>
+                            <th>{t('dash_col_status')}</th>
+                            <th style={{ textAlign: 'right' }}>{t('dash_col_action')}</th>
                           </tr>
                         </thead>
                         <tbody>
@@ -1502,14 +1502,14 @@ export const DashboardPage: React.FC = () => {
                                   {item.quantity} <span style={{ fontSize: '0.75rem', fontWeight: 400, color: 'var(--text-secondary)' }}>/ {item.totalQuantity} {item.unit}</span>
                                 </div>
                                 <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>
-                                  Had Min: {item.stokMinima}
+                                  {t('dash_min_limit', { min: item.stokMinima })}
                                 </div>
                               </td>
                               <td>
                                 {item.quantity === 0 ? (
-                                  <span className="badge-status out" style={{ fontSize: '0.7rem', padding: '0.2rem 0.5rem' }}>Stok Habis</span>
+                                  <span className="badge-status out" style={{ fontSize: '0.7rem', padding: '0.2rem 0.5rem' }}>{t('inv_status_out')}</span>
                                 ) : (
-                                  <span className="badge-status low" style={{ fontSize: '0.7rem', padding: '0.2rem 0.5rem' }}>Stok Rendah</span>
+                                  <span className="badge-status low" style={{ fontSize: '0.7rem', padding: '0.2rem 0.5rem' }}>{t('inv_status_low')}</span>
                                 )}
                               </td>
                               <td style={{ textAlign: 'right' }}>
@@ -1528,7 +1528,7 @@ export const DashboardPage: React.FC = () => {
                                     }}
                                     title="Kemaskini kuantiti baki stok ini"
                                   >
-                                    ➕ Tambah Stok
+                                    {t('dash_add_stock_btn')}
                                   </button>
                                 ) : (
                                   <button
@@ -1540,7 +1540,7 @@ export const DashboardPage: React.FC = () => {
                                     style={{ padding: '0.35rem 0.65rem', fontSize: '0.75rem' }}
                                     title="Lihat barang di inventori"
                                   >
-                                    🔍 Lihat
+                                    {t('dash_view_btn')}
                                   </button>
                                 )}
                               </td>
@@ -1558,7 +1558,7 @@ export const DashboardPage: React.FC = () => {
                             setFilterStatus('Stok Rendah');
                           }}
                         >
-                          Lihat semua {lowStockItems.length} barang stok rendah →
+                          {t('dash_view_all_low', { count: lowStockItems.length })}
                         </button>
                       </div>
                     )}
@@ -1585,7 +1585,7 @@ export const DashboardPage: React.FC = () => {
                     <>
                       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.25rem', flexWrap: 'wrap', gap: '0.5rem' }}>
                         <h3 className="section-title" style={{ margin: 0 }}>
-                          <span>📌</span> Pinjaman Aktif & Lewat
+                          <span>📌</span> {t('dash_active_loans_title')}
                         </h3>
                         {lateLoansCount > 0 ? (
                           <span style={{
@@ -1692,11 +1692,11 @@ export const DashboardPage: React.FC = () => {
                                             }}
                                             title="Pulangkan peralatan ini"
                                           >
-                                            ↩ Pulang
+                                            ↩ {t('btn_return')}
                                           </button>
                                         ) : (
                                           <span style={{ fontSize: '0.74rem', color: 'var(--text-muted)', fontStyle: 'italic' }}>
-                                            Serah di kaunter stor
+                                            {t('dash_handover_counter')}
                                           </span>
                                         )}
                                       </td>
@@ -1715,7 +1715,7 @@ export const DashboardPage: React.FC = () => {
                                   setPinjamActiveSubTab('aktif');
                                 }}
                               >
-                                Lihat semua {activeBorrows.length} rekod pinjaman →
+                                {t('dash_view_all_loans', { count: activeBorrows.length })}
                               </button>
                             </div>
                           )}
@@ -1740,7 +1740,7 @@ export const DashboardPage: React.FC = () => {
                     <span className="search-icon" style={{ fontSize: '0.85rem' }}>🔍</span>
                     <input
                       type="text"
-                      placeholder="Cari barang..."
+                      placeholder={t('inv_search_placeholder')}
                       className="input-field search-input"
                       style={{ fontSize: '0.75rem', paddingLeft: '2.2rem', paddingTop: '0.4rem', paddingBottom: '0.4rem', height: 'auto' }}
                       value={searchTerm}
@@ -2063,7 +2063,7 @@ export const DashboardPage: React.FC = () => {
                                     whiteSpace: 'nowrap',
                                   }}
                                 >
-                                  ⚠️ Bertindih
+                                  {t('inv_duplicate_badge')}
                                 </span>
                               )}
                             </div>
@@ -2122,11 +2122,11 @@ export const DashboardPage: React.FC = () => {
                           {/* 6. STATUS */}
                           <td>
                             {item.quantity === 0 ? (
-                              <span className="badge-status out">Habis Stok</span>
+                              <span className="badge-status out">{t('inv_status_out')}</span>
                             ) : item.quantity <= item.stokMinima ? (
-                              <span className="badge-status low" title={`Had minima: ${item.stokMinima}`}>Stok Rendah</span>
+                              <span className="badge-status low" title={`Had minima: ${item.stokMinima}`}>{t('inv_status_low')}</span>
                             ) : (
-                              <span className="badge-status available">Tersedia</span>
+                              <span className="badge-status available">{t('inv_status_available')}</span>
                             )}
                           </td>
 
@@ -2140,7 +2140,7 @@ export const DashboardPage: React.FC = () => {
                                   style={{ padding: '0.4rem 0.8rem', fontSize: '0.85rem', background: item.kategori === 'peralatan' ? 'linear-gradient(135deg, var(--primary), var(--primary))' : 'linear-gradient(135deg, var(--secondary), var(--secondary))' }}
                                   disabled={item.quantity === 0}
                                 >
-                                  {item.kategori === 'peralatan' ? '🔀 Pinjam' : '🧪 Ambil'}
+                                  {item.kategori === 'peralatan' ? t('inv_borrow_btn') : t('inv_take_btn')}
                                 </button>
                               ) : (
                                 <>
@@ -2220,7 +2220,7 @@ export const DashboardPage: React.FC = () => {
                 }}
               >
                 <span>🔄</span>
-                <span>Rekod Pinjaman Aktif (Peralatan)</span>
+                <span>{t('borrow_tab_active')}</span>
                 <span style={{
                   background: pinjamActiveSubTab === 'aktif' ? 'rgba(99, 102, 241, 0.4)' : 'rgba(255, 255, 255, 0.1)',
                   color: '#ffffff',
@@ -2257,7 +2257,7 @@ export const DashboardPage: React.FC = () => {
                 }}
               >
                 <span>⏳</span>
-                <span>Permohonan Menunggu Kelulusan</span>
+                <span>{t('borrow_tab_pending')}</span>
                 <span style={{
                   background: pendingApprovals.length > 0 ? '#ef4444' : (pinjamActiveSubTab === 'kelulusan' ? 'rgba(99, 102, 241, 0.4)' : 'rgba(255, 255, 255, 0.1)'),
                   color: '#ffffff',
@@ -2288,25 +2288,25 @@ export const DashboardPage: React.FC = () => {
             {pinjamActiveSubTab === 'aktif' && (
               <div className="glass-panel" style={{ padding: '2rem' }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.25rem', flexWrap: 'wrap', gap: '0.5rem' }}>
-                  <h3 className="section-title" style={{ margin: 0 }}>🔄 Rekod Pinjaman Aktif (Peralatan)</h3>
+                  <h3 className="section-title" style={{ margin: 0 }}>🔄 {t('borrow_tab_active')}</h3>
                   <span style={{ fontSize: '0.85rem', color: 'var(--text-muted)' }}>
-                    Jumlah pinjaman aktif: <strong style={{ color: '#e2e8f0' }}>{activeBorrows.length}</strong> rekod
+                    {t('borrow_active_total', { count: activeBorrows.length })}
                   </span>
                 </div>
                 {activeBorrows.length === 0 ? (
-                  <p style={{ color: 'var(--text-secondary)', textAlign: 'center', padding: '2rem' }}>Tiada peralatan yang sedang dipinjam ketika ini.</p>
+                  <p style={{ color: 'var(--text-secondary)', textAlign: 'center', padding: '2rem' }}>{t('borrow_active_empty')}</p>
                 ) : (
                   <div className="table-container">
                     <table className="custom-table responsive-card-table">
                       <thead>
                         <tr>
-                          <th>Peminjam</th>
-                          <th>Nama Peralatan</th>
-                          <th>Kuantiti</th>
-                          <th>Tarikh Pinjam</th>
-                          <th>Target Pulang</th>
-                          <th>Status</th>
-                          <th style={{ textAlign: 'right' }}>Tindakan</th>
+                          <th>{t('borrow_col_borrower')}</th>
+                          <th>{t('borrow_col_equipment')}</th>
+                          <th>{t('borrow_col_qty')}</th>
+                          <th>{t('borrow_col_date')}</th>
+                          <th>{t('borrow_col_target')}</th>
+                          <th>{t('borrow_col_status')}</th>
+                          <th style={{ textAlign: 'right' }}>{t('borrow_col_action')}</th>
                         </tr>
                       </thead>
                       <tbody>
@@ -2734,7 +2734,7 @@ export const DashboardPage: React.FC = () => {
                     boxShadow: historyActiveSubTab === 'pinjaman' ? '0 0 16px rgba(99, 102, 241, 0.25)' : 'none',
                   }}
                 >
-                  <span>📋</span> Sejarah Pinjaman & Pemulangan
+                  <span>📋</span> {t('hist_tab_loans')}
                 </button>
 
                 {/* Tab 2: Audit Log Inventori Stor */}
@@ -2756,7 +2756,7 @@ export const DashboardPage: React.FC = () => {
                     boxShadow: historyActiveSubTab === 'audit' ? '0 0 16px rgba(99, 102, 241, 0.25)' : 'none',
                   }}
                 >
-                  <span>📜</span> Audit Log Inventori Stor
+                  <span>📜</span> {t('hist_tab_audit')}
                   {unreadAuditLogsCount > 0 && (
                     <span style={{
                       background: '#ef4444',
@@ -2780,13 +2780,13 @@ export const DashboardPage: React.FC = () => {
                 <div className="glass-panel" style={{ padding: '2rem' }}>
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.25rem', flexWrap: 'wrap', gap: '1rem' }}>
                     <div>
-                      <h3 className="section-title" style={{ margin: 0 }}>📋 Sejarah Pinjaman & Pemulangan</h3>
+                      <h3 className="section-title" style={{ margin: 0 }}>📋 {t('hist_tab_loans')}</h3>
                       <p style={{ fontSize: '0.78rem', color: 'var(--text-muted)', margin: '0.2rem 0 0 0' }}>
-                        Menunjukkan rekod transaksi pinjaman alatan dan pengambilan barang luak di stor semasa.
+                        {t('hist_loans_desc')}
                       </p>
                     </div>
                     <span style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>
-                      {sortedTxList.length} transaksi dijumpai
+                      {t('hist_found_count', { count: sortedTxList.length })}
                     </span>
                   </div>
 
@@ -2807,7 +2807,7 @@ export const DashboardPage: React.FC = () => {
                       <span style={{ position: 'absolute', left: '0.5rem', top: '50%', transform: 'translateY(-50%)', fontSize: '0.75rem', opacity: 0.5 }}>🔍</span>
                       <input
                         type="text"
-                        placeholder="Cari peminjam / barang..."
+                        placeholder={t('hist_search_placeholder')}
                         value={historySearch}
                         onChange={(e) => setHistorySearch(e.target.value)}
                         style={{
@@ -2834,9 +2834,9 @@ export const DashboardPage: React.FC = () => {
                       onChange={(e) => setHistoryJenis(e.target.value)}
                       style={{ minWidth: '110px' }}
                     >
-                      <option value="Semua">Semua Jenis</option>
-                      <option value="Peralatan">🔧 Peralatan</option>
-                      <option value="Barang Luak">🧪 Barang Luak</option>
+                      <option value="Semua">{t('hist_all_categories')}</option>
+                      <option value="Peralatan">🔧 {t('inv_type_equipment')}</option>
+                      <option value="Barang Luak">🧪 {t('inv_type_consumable')}</option>
                     </select>
 
                     {/* Filter Status */}
@@ -2846,11 +2846,11 @@ export const DashboardPage: React.FC = () => {
                       onChange={(e) => setHistoryStatus(e.target.value)}
                       style={{ minWidth: '130px' }}
                     >
-                      <option value="Semua">Semua Status</option>
-                      <option value="DIPINJAM">DIPINJAM</option>
-                      <option value="PULANG">PULANG</option>
-                      <option value="LAMBAT PULANG">LAMBAT PULANG</option>
-                      <option value="DIAMBIL (HABIS)">DIAMBIL (HABIS)</option>
+                      <option value="Semua">{t('hist_all_statuses')}</option>
+                      <option value="DIPINJAM">{t('hist_status_borrowed')}</option>
+                      <option value="PULANG">{t('hist_status_returned')}</option>
+                      <option value="LAMBAT PULANG">{t('hist_status_overdue')}</option>
+                      <option value="DIAMBIL (HABIS)">{t('hist_status_consumed')}</option>
                     </select>
 
                     {/* Filter Tarikh */}
@@ -2860,10 +2860,10 @@ export const DashboardPage: React.FC = () => {
                       onChange={(e) => setHistoryTarikhRange(e.target.value)}
                       style={{ minWidth: '120px' }}
                     >
-                      <option value="Semua Tarikh">Semua Tarikh</option>
-                      <option value="30">30 Hari Terakhir</option>
-                      <option value="60">60 Hari Terakhir</option>
-                      <option value="90">90 Hari Terakhir</option>
+                      <option value="Semua Tarikh">{t('hist_all_dates')}</option>
+                      <option value="30">{t('hist_last_30')}</option>
+                      <option value="60">{t('hist_last_60')}</option>
+                      <option value="90">{t('hist_last_90')}</option>
                     </select>
 
                     {/* Sort */}
@@ -2873,17 +2873,17 @@ export const DashboardPage: React.FC = () => {
                       onChange={(e) => setHistorySort(e.target.value)}
                       style={{ minWidth: '110px' }}
                     >
-                      <option value="Terkini">⏰ Terkini</option>
-                      <option value="Terlama">⏰ Terlama</option>
-                      <option value="A-Z">🔤 Nama A-Z</option>
+                      <option value="Terkini">{t('hist_sort_latest')}</option>
+                      <option value="Terlama">{t('hist_sort_oldest')}</option>
+                      <option value="A-Z">{t('hist_sort_az')}</option>
                     </select>
                   </div>
 
                   {sortedTxList.length === 0 ? (
                     <div className="empty-state">
                       <span className="empty-icon">📁</span>
-                      <h4>Tiada Rekod Transaksi</h4>
-                      <p>Tiada rekod pinjaman atau pengambilan yang sepadan dengan penapis semasa.</p>
+                      <h4>{t('hist_empty_title')}</h4>
+                      <p>{t('hist_empty_desc')}</p>
                     </div>
                   ) : (
                     <>
@@ -2891,46 +2891,46 @@ export const DashboardPage: React.FC = () => {
                         <table className="custom-table responsive-card-table">
                           <thead>
                             <tr>
-                              <th>1. PEMINJAM / PENGAMBIL</th>
-                              <th>2. BARANG</th>
-                              <th>3. JENIS</th>
-                              <th>4. KUANTITI</th>
-                              <th>5. TARIKH PINJAM / AMBIL</th>
-                              <th>6. TARIKH PULANG</th>
-                              <th>7. STATUS</th>
+                              <th>{t('hist_th_borrower')}</th>
+                              <th>{t('hist_th_item')}</th>
+                              <th>{t('hist_th_category')}</th>
+                              <th>{t('hist_th_qty')}</th>
+                              <th>{t('hist_th_borrow_date')}</th>
+                              <th>{t('hist_th_return_date')}</th>
+                              <th>{t('hist_th_status')}</th>
                             </tr>
                           </thead>
                           <tbody>
-                            {paginatedTxList.map((t) => {
-                              const itemUnit = items.find(i => i.id === t.itemId)?.unit || 'unit';
-                              const sLabel = getStatusLabel(t);
+                            {paginatedTxList.map((tx) => {
+                              const itemUnit = items.find(i => i.id === tx.itemId)?.unit || 'unit';
+                              const sLabel = getStatusLabel(tx);
 
                               return (
-                                <tr key={t.id}>
+                                <tr key={tx.id}>
                                   {/* 1. PEMINJAM / PENGAMBIL */}
                                   <td data-label="Peminjam">
-                                    <div style={{ fontWeight: 600, color: 'var(--text-primary)' }}>{t.borrowerName}</div>
-                                    <div style={{ fontSize: '0.73rem', color: 'var(--text-secondary)' }}>{t.borrowerRole}</div>
-                                    {t.purpose && (
+                                    <div style={{ fontWeight: 600, color: 'var(--text-primary)' }}>{tx.borrowerName}</div>
+                                    <div style={{ fontSize: '0.73rem', color: 'var(--text-secondary)' }}>{tx.borrowerRole}</div>
+                                    {tx.purpose && (
                                       <div style={{ fontSize: '0.73rem', color: 'var(--text-muted)', fontStyle: 'italic', marginTop: '0.15rem' }}>
-                                        Catatan: &ldquo;{t.purpose}&rdquo;
+                                        {t('hist_note_prefix')} &ldquo;{tx.purpose}&rdquo;
                                       </div>
                                     )}
                                   </td>
 
                                   {/* 2. BARANG */}
-                                  <td data-label="Barang" style={{ fontWeight: 600 }}>{t.itemName}</td>
+                                  <td data-label="Barang" style={{ fontWeight: 600 }}>{tx.itemName}</td>
 
                                   {/* 3. JENIS */}
                                   <td data-label="Jenis">
-                                    {t.kategori === 'peralatan' ? (
+                                    {tx.kategori === 'peralatan' ? (
                                       <span style={{
                                         display: 'inline-flex', alignItems: 'center', gap: '0.3rem',
                                         fontSize: '0.7rem', fontWeight: 700,
                                         background: 'rgba(99,102,241,0.12)', color: '#a5b4fc',
                                         border: '1px solid rgba(99,102,241,0.25)', borderRadius: '20px', padding: '0.2rem 0.6rem'
                                       }}>
-                                        🔧 Peralatan
+                                        🔧 {t('inv_type_equipment')}
                                       </span>
                                     ) : (
                                       <span style={{
@@ -2939,37 +2939,37 @@ export const DashboardPage: React.FC = () => {
                                         background: 'rgba(34,211,238,0.12)', color: '#22d3ee',
                                         border: '1px solid rgba(34,211,238,0.25)', borderRadius: '20px', padding: '0.2rem 0.6rem'
                                       }}>
-                                        🧪 Barang Luak
+                                        🧪 {t('inv_type_consumable')}
                                       </span>
                                     )}
                                   </td>
 
                                   {/* 4. KUANTITI */}
                                   <td data-label="Kuantiti">
-                                    <strong style={{ fontSize: '0.9rem' }}>{t.quantity}</strong>{' '}
+                                    <strong style={{ fontSize: '0.9rem' }}>{tx.quantity}</strong>{' '}
                                     <span style={{ color: 'var(--text-muted)', fontSize: '0.75rem' }}>{itemUnit}</span>
                                   </td>
 
                                   {/* 5. TARIKH PINJAM / AMBIL */}
                                   <td data-label="Tarikh Pinjam">
-                                    <div style={{ fontSize: '0.8rem', fontWeight: 600 }}>{t.dateBorrowed}</div>
-                                    {t.tarikhMahuPinjam && (
+                                    <div style={{ fontSize: '0.8rem', fontWeight: 600 }}>{tx.dateBorrowed}</div>
+                                    {tx.tarikhMahuPinjam && (
                                       <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)', marginTop: '0.15rem' }}>
-                                        Mahu Pinjam/Pakai: <strong style={{ color: 'var(--text-secondary)' }}>{t.tarikhMahuPinjam}</strong>
+                                        {t('hist_requested_date')} <strong style={{ color: 'var(--text-secondary)' }}>{tx.tarikhMahuPinjam}</strong>
                                       </div>
                                     )}
                                   </td>
 
                                   {/* 6. TARIKH PULANG */}
                                   <td data-label="Tarikh Pulang">
-                                    {t.kategori === 'habis_pakai' || t.status === 'Telah Diambil' || sLabel === 'DIAMBIL (HABIS)' ? (
-                                      <span style={{ color: '#94a3b8', fontSize: '0.75rem', fontWeight: 500, fontStyle: 'italic' }}>N/A (Barang Luak)</span>
+                                    {tx.kategori === 'habis_pakai' || tx.status === 'Telah Diambil' || sLabel === 'DIAMBIL (HABIS)' ? (
+                                      <span style={{ color: '#94a3b8', fontSize: '0.75rem', fontWeight: 500, fontStyle: 'italic' }}>{t('hist_na_consumable')}</span>
                                     ) : (
                                       <div style={{ fontSize: '0.8rem' }}>
-                                        {t.dateReturned ? (
-                                          <strong style={{ color: 'var(--success)' }}>{t.dateReturned}</strong>
+                                        {tx.dateReturned ? (
+                                          <strong style={{ color: 'var(--success)' }}>{tx.dateReturned}</strong>
                                         ) : (
-                                          <span style={{ color: '#fbbf24', fontSize: '0.75rem', fontWeight: 500 }}>Belum Pulang</span>
+                                          <span style={{ color: '#fbbf24', fontSize: '0.75rem', fontWeight: 500 }}>{t('hist_not_returned')}</span>
                                         )}
                                       </div>
                                     )}
@@ -2979,12 +2979,12 @@ export const DashboardPage: React.FC = () => {
                                   <td data-label="Status">
                                     {sLabel === 'DIPINJAM' && (
                                       <span className="status-badge approved" style={{ textTransform: 'uppercase' }}>
-                                        DIPINJAM
+                                        {t('hist_status_borrowed')}
                                       </span>
                                     )}
                                     {sLabel === 'PULANG' && (
                                       <span className="status-badge returned" style={{ textTransform: 'uppercase' }}>
-                                        PULANG
+                                        {t('hist_status_returned')}
                                       </span>
                                     )}
                                     {sLabel === 'LAMBAT PULANG' && (
@@ -2992,7 +2992,7 @@ export const DashboardPage: React.FC = () => {
                                         background: 'rgba(239,68,68,0.15)', color: '#f87171', border: '1px solid rgba(239,68,68,0.35)',
                                         animation: 'pulse 2s infinite', textTransform: 'uppercase', fontWeight: 800
                                       }}>
-                                        ⚠️ LAMBAT PULANG
+                                        ⚠️ {t('hist_status_overdue')}
                                       </span>
                                     )}
                                     {sLabel === 'DIAMBIL (HABIS)' && (
@@ -3000,12 +3000,18 @@ export const DashboardPage: React.FC = () => {
                                         backgroundColor: 'rgba(6, 182, 212, 0.15)', color: '#22d3ee', border: '1px solid rgba(6,182,212,0.3)',
                                         textTransform: 'uppercase'
                                       }}>
-                                        DIAMBIL (HABIS)
+                                        {t('hist_status_consumed')}
                                       </span>
                                     )}
                                     {sLabel !== 'DIPINJAM' && sLabel !== 'PULANG' && sLabel !== 'LAMBAT PULANG' && sLabel !== 'DIAMBIL (HABIS)' && (
                                       <span className="status-badge pending" style={{ textTransform: 'uppercase' }}>
-                                        {sLabel}
+                                        {sLabel === 'MENUNGGU KELULUSAN'
+                                          ? t('hist_status_pending')
+                                          : sLabel === 'DILULUSKAN'
+                                          ? t('hist_status_approved')
+                                          : sLabel === 'DITOLAK'
+                                          ? t('hist_status_rejected')
+                                          : sLabel}
                                       </span>
                                     )}
                                   </td>
@@ -3031,7 +3037,7 @@ export const DashboardPage: React.FC = () => {
                   {/* ── Header row ── */}
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '1.25rem', gap: '1rem', flexWrap: 'wrap' }}>
                     <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem' }}>
-                      <h3 className="section-title" style={{ margin: 0 }}>📜 Audit Log Inventori Stor</h3>
+                      <h3 className="section-title" style={{ margin: 0 }}>📜 {t('hist_tab_audit')}</h3>
                       {unreadAuditLogsCount > 0 && (
                         <span style={{
                           background: 'rgba(239, 68, 68, 0.15)',
@@ -3042,7 +3048,7 @@ export const DashboardPage: React.FC = () => {
                           fontSize: '0.72rem',
                           fontWeight: 700,
                         }}>
-                          +{unreadAuditLogsCount} Baharu
+                          +{unreadAuditLogsCount} {t('nav_new_badge')}
                         </span>
                       )}
                     </div>
@@ -3083,7 +3089,7 @@ export const DashboardPage: React.FC = () => {
                         fontFamily: 'var(--font-sans)',
                       }}
                     >
-                      📋 Semua
+                      📋 {t('audit_all')}
                     </button>
 
                     {/* Divider */}
@@ -3124,8 +3130,8 @@ export const DashboardPage: React.FC = () => {
                   {sortedAuditLogs.length === 0 ? (
                     <div className="empty-state">
                       <span className="empty-icon">📋</span>
-                      <h4>Tiada Log Audit</h4>
-                      <p>Setiap tindakan Tambah, Edit, Padam dan Pindah akan direkodkan di sini secara automatik.</p>
+                      <h4>{t('audit_empty_title')}</h4>
+                      <p>{t('audit_empty_desc')}</p>
                     </div>
                   ) : (
                     <>
@@ -3133,14 +3139,14 @@ export const DashboardPage: React.FC = () => {
                         <table className="custom-table responsive-card-table">
                           <thead>
                             <tr>
-                              <th>Masa</th>
-                              <th>Jenis</th>
-                              <th>Nama Barang</th>
-                              <th>SKU</th>
-                              <th>Kuantiti</th>
-                              <th>Stor</th>
-                              <th>Oleh</th>
-                              <th>Catatan</th>
+                              <th>{t('audit_th_time')}</th>
+                              <th>{t('audit_th_type')}</th>
+                              <th>{t('audit_th_item')}</th>
+                              <th>{t('audit_th_sku')}</th>
+                              <th>{t('audit_th_qty')}</th>
+                              <th>{t('audit_th_store')}</th>
+                              <th>{t('audit_th_by')}</th>
+                              <th>{t('audit_th_note')}</th>
                             </tr>
                           </thead>
                           <tbody>
@@ -3273,10 +3279,10 @@ export const DashboardPage: React.FC = () => {
             }}>
               <div>
                 <h3 className="section-title" style={{ margin: 0, display: 'flex', alignItems: 'center', gap: '0.6rem' }}>
-                  <span>👥</span> Pengurusan Ahli Bengkel - {user.workshop}
+                  <span>👥</span> {t('members_title')} - {user.workshop}
                 </h3>
                 <p style={{ margin: '0.35rem 0 0 0', color: 'var(--text-secondary)', fontSize: '0.88rem' }}>
-                  Senarai pensyarah dan staf berdaftar di bawah bengkel ini berserta kawalan keselamatan PIN 4-digit.
+                  {t('members_desc')}
                 </p>
               </div>
 
@@ -3292,7 +3298,7 @@ export const DashboardPage: React.FC = () => {
                   }}
                   style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', fontWeight: 600 }}
                 >
-                  <span>➕</span> Tambah Ahli Baru
+                  <span>➕</span> {t('members_add_btn')}
                 </button>
               )}
             </div>
@@ -3309,7 +3315,7 @@ export const DashboardPage: React.FC = () => {
               <div style={{ position: 'relative', width: '320px', maxWidth: '100%' }}>
                 <input
                   type="text"
-                  placeholder="Cari nama atau peranan ahli..."
+                  placeholder={t('members_search_placeholder')}
                   value={memberSearchTerm}
                   onChange={e => setMemberSearchTerm(e.target.value)}
                   className="input-field"
@@ -3586,10 +3592,10 @@ export const DashboardPage: React.FC = () => {
             }}>
               <div>
                 <h3 className="section-title" style={{ margin: 0, display: 'flex', alignItems: 'center', gap: '0.6rem' }}>
-                  <span>⚙️</span> Tetapan Sistem & Profil
+                  <span>⚙️</span> {t('settings_title')}
                 </h3>
                 <p style={{ margin: '0.35rem 0 0 0', color: 'var(--text-secondary)', fontSize: '0.88rem' }}>
-                  Urus maklumat organisasi kolej, bengkel, serta profil peribadi dan keselamatan PIN 4-digit akaun anda.
+                  {t('settings_desc')}
                 </p>
               </div>
             </div>
@@ -3615,7 +3621,7 @@ export const DashboardPage: React.FC = () => {
                     transition: 'var(--transition-fast)'
                   }}
                 >
-                  <span>🏫</span> Maklumat Organisasi & Bengkel
+                  <span>🏫</span> {t('settings_tab_org')}
                 </button>
               )}
               <button
@@ -3636,7 +3642,7 @@ export const DashboardPage: React.FC = () => {
                   transition: 'var(--transition-fast)'
                 }}
               >
-                <span>👤</span> Maklumat Peribadi
+                <span>👤</span> {t('settings_tab_personal')}
               </button>
             </div>
 
@@ -4187,7 +4193,7 @@ export const DashboardPage: React.FC = () => {
                 <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
                   <span style={{ fontSize: '1.4rem' }}>📦</span>
                   <div>
-                    <h2 className="modal-title" style={{ margin: 0, fontSize: '1.25rem' }}>Tambah Barang Baru</h2>
+                    <h2 className="modal-title" style={{ margin: 0, fontSize: '1.25rem' }}>{t('modal_add_title')}</h2>
                     <p style={{ margin: 0, fontSize: '0.78rem', color: 'var(--text-muted)' }}>
                       {user.selectedStore} · {user.workshop}
                     </p>
@@ -4489,7 +4495,7 @@ export const DashboardPage: React.FC = () => {
                 <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
                   <span style={{ fontSize: '1.4rem' }}>✏️</span>
                   <div>
-                    <h2 className="modal-title" style={{ margin: 0, fontSize: '1.25rem' }}>Kemaskini Barangan</h2>
+                    <h2 className="modal-title" style={{ margin: 0, fontSize: '1.25rem' }}>{t('modal_edit_title')}</h2>
                     <p style={{ margin: 0, fontSize: '0.78rem', color: 'var(--text-muted)' }}>
                       {user.selectedStore} · {user.workshop}
                     </p>
@@ -4724,7 +4730,7 @@ export const DashboardPage: React.FC = () => {
           <div className="modal-content glass-panel">
             <div className="modal-header">
               <h3>
-                {selectedItem.kategori === 'peralatan' ? 'Borang Pinjaman Peralatan' : 'Borang Pengambilan Barang Luak'}
+                {selectedItem.kategori === 'peralatan' ? t('modal_borrow_title') : t('modal_consumable_title')}
               </h3>
               <button className="btn-close" onClick={() => setIsBorrowModalOpen(false)}>&times;</button>
             </div>
@@ -4732,7 +4738,7 @@ export const DashboardPage: React.FC = () => {
               {/* Dropdown Tukar/Pilih Alatan & Barang */}
               <div className="form-group" style={{ marginBottom: 0 }}>
                 <label style={{ display: 'block', marginBottom: '0.4rem', fontWeight: 600, fontSize: '0.82rem', color: 'var(--text-secondary)' }}>
-                  Pilih / Tukar Barang:
+                  {t('modal_borrow_switch')}
                 </label>
                 <select
                   className="input-field"
@@ -4828,7 +4834,7 @@ export const DashboardPage: React.FC = () => {
 
               <div className="modal-footer">
                 <button type="button" className="btn btn-secondary" onClick={() => setIsBorrowModalOpen(false)}>
-                  Batal
+                  {t('btn_cancel')}
                 </button>
                 <button type="submit" disabled={isSubmitting} className="btn" style={{ background: selectedItem.kategori === 'peralatan' ? '' : 'linear-gradient(135deg, var(--secondary), var(--secondary))' }}>
                   {isSubmitting ? t('btn_processing') : (selectedItem.kategori === 'peralatan' ? t('btn_borrow_submit') : t('btn_consumable_submit'))}
@@ -4850,7 +4856,7 @@ export const DashboardPage: React.FC = () => {
           <div className="modal-overlay" onClick={() => setReturnModalTx(null)}>
             <div className="modal-content glass-panel" onClick={e => e.stopPropagation()}>
               <div className="modal-header">
-                <h3>↩ Pengesahan Pemulangan Barang</h3>
+                <h3>↩ {t('return_modal_title')}</h3>
                 <button className="btn-close" onClick={() => setReturnModalTx(null)}>&times;</button>
               </div>
               <form onSubmit={handleConfirmReturnSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '1.1rem' }}>

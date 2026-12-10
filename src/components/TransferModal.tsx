@@ -183,7 +183,7 @@ const TransferModal: React.FC<TransferModalProps> = ({ isOpen, onClose, item = n
               </div>
               <div>
                 <h2 style={{ margin: 0, fontSize: '1rem', fontWeight: 700, color: '#f1f5f9' }}>
-                  Pindah Stok Inter-Stor
+                  {t('transfer_title')}
                 </h2>
                 <p style={{ margin: 0, fontSize: '0.7rem', color: '#94a3b8' }}>
                   {workshopType}
@@ -213,12 +213,12 @@ const TransferModal: React.FC<TransferModalProps> = ({ isOpen, onClose, item = n
             </span>
             {isPIC && (
               <span style={{ fontSize: '0.68rem', color: '#94a3b8' }}>
-                Permohonan akan dihantar kepada Ketua Bengkel untuk kelulusan
+                {t('transfer_pic_note')}
               </span>
             )}
             {isKetuaBengkel && (
               <span style={{ fontSize: '0.68rem', color: '#94a3b8' }}>
-                Pindahan akan dilaksanakan serta-merta
+                {t('transfer_admin_note')}
               </span>
             )}
           </div>
@@ -241,9 +241,9 @@ const TransferModal: React.FC<TransferModalProps> = ({ isOpen, onClose, item = n
                 borderBottom: activeTab === tab ? '2px solid #6366f1' : '2px solid transparent',
               }}
             >
-              {tab === 'borang' ? '📋 Borang Pindahan' : (
+              {tab === 'borang' ? t('transfer_tab_form') : (
                 <span>
-                  📑 Senarai Permohonan
+                  {t('transfer_tab_list')}
                   {pendingCount > 0 && (
                     <span style={{
                       marginLeft: '0.4rem', background: '#dc2626', color: '#fff',
@@ -278,7 +278,7 @@ const TransferModal: React.FC<TransferModalProps> = ({ isOpen, onClose, item = n
                     fontSize: '0.75rem', fontWeight: 600, cursor: 'pointer',
                   }}
                 >
-                  Tutup
+                  {t('btn_close')}
                 </button>
               </div>
             </div>

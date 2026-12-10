@@ -85,7 +85,7 @@ export const StoreSelectPage: React.FC = () => {
                 <p>{getStoreDescription(store)}</p>
               </div>
               <div className="store-card-arrow">
-                Pilih Stor <span>➔</span>
+                {t('store_open_btn')} <span>➔</span>
               </div>
             </div>
           ))}
@@ -93,7 +93,7 @@ export const StoreSelectPage: React.FC = () => {
 
         <div style={{ display: 'flex', justifyContent: 'center', marginTop: '1rem' }}>
           <button id="back-register-btn" onClick={logout} className="btn btn-secondary">
-            ← Tukar Nama / Bengkel
+            {t('store_back_btn')}
           </button>
         </div>
       </div>

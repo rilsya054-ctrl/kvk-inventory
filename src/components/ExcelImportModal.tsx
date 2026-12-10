@@ -807,7 +807,7 @@ export const ExcelImportModal: React.FC<ExcelImportModalProps> = ({ onClose }) =
         <div className="modal-header" style={{ flexShrink: 0 }}>
           <div style={{ flex: 1 }}>
             <h2 className="modal-title">📂 {t('import_title')}</h2>
-            <p className="modal-subtitle">Muat naik fail Excel, semak pralihat, dan simpan barang yang dipilih ke inventori.</p>
+            <p className="modal-subtitle">{t('import_subtitle')}</p>
           </div>
           <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
             {/* Template Download Button */}
@@ -829,7 +829,7 @@ export const ExcelImportModal: React.FC<ExcelImportModalProps> = ({ onClose }) =
             <div className="import-success-icon">✅</div>
             <h3>{savedCount} barang berjaya diimport!</h3>
             <p>Semua barang yang dipilih telah ditambah ke inventori stor semasa.</p>
-            <button className="btn" onClick={onClose}>Tutup</button>
+            <button className="btn" onClick={onClose}>{t('btn_close')}</button>
           </div>
         ) : (
           <div style={{ display: 'flex', flexDirection: 'column', flex: 1, minHeight: 0, overflow: 'hidden' }}>
