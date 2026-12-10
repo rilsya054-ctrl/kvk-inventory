@@ -293,13 +293,27 @@ export const RegisterPage: React.FC = () => {
         <button
           type="button"
           id="theme-toggle-auth-btn"
-          className="theme-toggle-btn"
           onClick={toggleTheme}
-          title={theme === 'light' ? 'Tukar ke Mod Malam (🌙)' : 'Tukar ke Mod Pagi (☀️)'}
-          aria-label="Tukar Tema Pagi / Malam"
+          title={theme === 'light' ? 'Tukar ke Mod Malam' : 'Tukar ke Mod Cerah'}
+          aria-label={theme === 'light' ? 'Tukar ke Mod Malam' : 'Tukar ke Mod Cerah'}
+          style={{
+            display: 'inline-flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            width: '36px',
+            height: '36px',
+            borderRadius: '0.5rem',
+            background: theme === 'light' ? 'rgba(15, 23, 42, 0.08)' : '#1e293b',
+            border: theme === 'light' ? '1px solid rgba(15, 23, 42, 0.15)' : '1px solid #334155',
+            color: '#facc15',
+            cursor: 'pointer',
+            flexShrink: 0,
+            fontSize: '1.05rem',
+            lineHeight: 1,
+            transition: 'background 0.15s ease, transform 0.15s ease',
+          }}
         >
-          <span className="theme-toggle-icon">{theme === 'light' ? '☀️' : '🌙'}</span>
-          <span className="theme-toggle-text">{theme === 'light' ? 'Mod Pagi' : 'Mod Malam'}</span>
+          {theme === 'light' ? '☀️' : '🌙'}
         </button>
       </div>
       <div className="auth-card glass-panel" style={{ width: '100%', maxWidth: '520px', borderRadius: '18px', padding: '2.25rem', boxShadow: '0 20px 50px rgba(0, 0, 0, 0.4)' }}>
