@@ -60,6 +60,9 @@ interface InventoryContextType {
   rejectTransaction: (id: string) => void;
   returnItems: (id: string, returnQty?: number, note?: string) => void;
   clearNotifications: () => void;
+  readNotificationIds: string[];
+  markNotificationAsRead: (id: string) => void;
+  markAllNotificationsAsRead: (ids: string[]) => void;
   transferStock: (sourceItemId: string, targetStore: string, quantity: number, catatan?: string) => void;
   requestTransfer: (sourceItemId: string, targetStore: string, quantity: number, catatan?: string) => void;
   approveTransfer: (transferId: string) => void;
@@ -95,6 +98,17 @@ export const InventoryProvider: React.FC<{ children: React.ReactNode }> = ({ chi
   const [items, setItems] = useState<InventoryItem[]>([]);
   const [transactions, setTransactions] = useState<Transaction[]>([]);
   const [notifications, setNotifications] = useState<Notification[]>([]);
+  const [readNotificationIds, setReadNotificationIds] = useState<string[]>(() => {
+    try {
+      const saved = sessionStorage.getItem('kv_user');
+      const parsedUser = saved ? (JSON.parse(saved) as User) : null;
+      const key = parsedUser?.id ? `kv_read_notifications_${parsedUser.id}` : 'kv_read_notifications_guest';
+      const raw = localStorage.getItem(key);
+      return raw ? (JSON.parse(raw) as string[]) : [];
+    } catch {
+      return [];
+    }
+  });
   const [auditLogs, setAuditLogs] = useState<AuditLog[]>([]);
   const [pendingTransfers, setPendingTransfers] = useState<PendingTransfer[]>([]);
 
@@ -1478,6 +1492,47 @@ export const InventoryProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     }
   };
 
+  const readNotifStorageKey = user?.id
+    ? `kv_read_notifications_${user.id}`
+    : 'kv_read_notifications_guest';
+
+  useEffect(() => {
+    try {
+      const raw = localStorage.getItem(readNotifStorageKey);
+      setReadNotificationIds(raw ? (JSON.parse(raw) as string[]) : []);
+    } catch {
+      setReadNotificationIds([]);
+    }
+  }, [readNotifStorageKey]);
+
+  const markNotificationAsRead = useCallback((id: string) => {
+    setReadNotificationIds(prev => {
+      if (prev.includes(id)) return prev;
+      const next = [...prev, id].slice(-500);
+      try {
+        localStorage.setItem(readNotifStorageKey, JSON.stringify(next));
+      } catch {
+        // ignore quota errors
+      }
+      return next;
+    });
+  }, [readNotifStorageKey]);
+
+  const markAllNotificationsAsRead = useCallback((ids: string[]) => {
+    if (ids.length === 0) return;
+    setReadNotificationIds(prev => {
+      const missing = ids.filter(id => !prev.includes(id));
+      if (missing.length === 0) return prev;
+      const next = [...prev, ...missing].slice(-500);
+      try {
+        localStorage.setItem(readNotifStorageKey, JSON.stringify(next));
+      } catch {
+        // ignore quota errors
+      }
+      return next;
+    });
+  }, [readNotifStorageKey]);
+
   const clearNotifications = () => {
     if (!user) return;
     const store = user.selectedStore;
@@ -1781,6 +1836,9 @@ export const InventoryProvider: React.FC<{ children: React.ReactNode }> = ({ chi
         rejectTransaction,
         returnItems,
         clearNotifications,
+        readNotificationIds,
+        markNotificationAsRead,
+        markAllNotificationsAsRead,
         transferStock,
         requestTransfer,
         approveTransfer,

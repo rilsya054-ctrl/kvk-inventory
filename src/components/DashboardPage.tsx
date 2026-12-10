@@ -85,6 +85,9 @@ export const DashboardPage: React.FC = () => {
     items,
     transactions,
     notifications,
+    readNotificationIds,
+    markNotificationAsRead,
+    markAllNotificationsAsRead,
     auditLogs,
     logout,
     selectStore,
@@ -357,6 +360,23 @@ export const DashboardPage: React.FC = () => {
     }
   }, [activeTab]);
 
+  // Auto-mark notifications as read when the Notifikasi tab is open
+  useEffect(() => {
+    if (!user || !user.selectedStore || activeTab !== 'notifikasi') return;
+    const isInduk = user.selectedStore === STOR_INDUK;
+    const unreadIds = notifications
+      .filter((n) =>
+        isInduk
+          ? n.workshop === user.workshop
+          : n.store === user.selectedStore && n.workshop === user.workshop
+      )
+      .filter((n) => !readNotificationIds.includes(n.id))
+      .map((n) => n.id);
+    if (unreadIds.length > 0) {
+      markAllNotificationsAsRead(unreadIds);
+    }
+  }, [activeTab, user, notifications, readNotificationIds, markAllNotificationsAsRead]);
+
   if (!user || !user.selectedStore) return null;
 
   // STOR_INDUK: aggregate all sub-stores for this workshop (Ketua Bengkel only)
@@ -450,6 +470,10 @@ export const DashboardPage: React.FC = () => {
       ? n.workshop === user.workshop
       : n.store === user.selectedStore && n.workshop === user.workshop
   );
+
+  const unreadNotificationsCount = filteredNotifications.filter(
+    (n) => !readNotificationIds.includes(n.id)
+  ).length;
 
   // Calculate statistics
   const totalItemTypes = filteredItems.length;
@@ -1031,11 +1055,23 @@ export const DashboardPage: React.FC = () => {
             </button>
           </li>
           <li className={`sidebar-item ${activeTab === 'notifikasi' ? 'active' : ''}`}>
-            <button onClick={() => { setActiveTab('notifikasi'); setIsMobileMenuOpen(false); }} title={isSidebarCollapsed ? 'Notifikasi' : undefined}>
+            <button
+              onClick={() => {
+                setActiveTab('notifikasi');
+                setIsMobileMenuOpen(false);
+                const unreadIds = filteredNotifications
+                  .filter((n) => !readNotificationIds.includes(n.id))
+                  .map((n) => n.id);
+                if (unreadIds.length > 0) {
+                  markAllNotificationsAsRead(unreadIds);
+                }
+              }}
+              title={isSidebarCollapsed ? 'Notifikasi' : undefined}
+            >
               {iconBell} <span className="sidebar-label">Notifikasi</span>
-              {filteredNotifications.length > 0 && (
+              {unreadNotificationsCount > 0 && (
                 <span className="tab-badge" style={{ backgroundColor: 'var(--accent)', color: 'white' }}>
-                  {filteredNotifications.length}
+                  {unreadNotificationsCount}
                 </span>
               )}
             </button>
@@ -3176,7 +3212,12 @@ export const DashboardPage: React.FC = () => {
                 </div>
               ) : (
                 filteredNotifications.map((n) => (
-                  <div key={n.id} className={`notif-card ${n.type}`} style={{ padding: '1.25rem' }}>
+                  <div
+                    key={n.id}
+                    className={`notif-card ${n.type}`}
+                    onClick={() => markNotificationAsRead(n.id)}
+                    style={{ padding: '1.25rem', cursor: 'pointer' }}
+                  >
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
                       <span style={{ fontWeight: 600 }}>
                         {n.type === 'tambah' && '📦 Kemas Kini Barang'}
