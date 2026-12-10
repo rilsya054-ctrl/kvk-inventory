@@ -55,7 +55,7 @@ export const translateWorkshop = (lang: Language, workshop: string): string => {
     case 'Perakaunan':
       return 'Accounting';
     case 'Teknologi Penyejukan dan Penyamanan Udara':
-      return 'Refrigeration & Air-Conditioning Technology (TPPU)';
+      return 'Refrigeration & Air-Conditioning Technology';
     case 'Teknologi Automotif':
       return 'Automotive Technology';
     case 'Pengurusan Perniagaan':
