@@ -1,4 +1,4 @@
-﻿import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
+﻿import React, { createContext, useContext, useState, useEffect, useCallback, useRef } from 'react';
 import type { User, InventoryItem, Transaction, Notification, UserRole, WorkshopType, AuditLog, AuditLogType, PendingTransfer, UserAccount, OrganizationSettings } from '../types';
 import { WORKSHOP_STORES, STOR_INDUK, defaultOrgSettings } from '../types';
 import { supabase, isSupabaseConfigured } from '../lib/supabase';
@@ -77,12 +77,13 @@ const generateId = () => Math.random().toString(36).substr(2, 9);
 export const InventoryProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [user, setUser] = useState<User | null>(() => {
     try {
-      const saved = localStorage.getItem('kv_user');
+      const saved = sessionStorage.getItem('kv_user');
       return saved ? JSON.parse(saved) : null;
     } catch {
       return null;
     }
   });
+  const processingTxIdsRef = useRef<Set<string>>(new Set());
 
   const [userAccounts, setUserAccounts] = useState<UserAccount[]>([]);
 
@@ -280,6 +281,7 @@ export const InventoryProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     // These are no longer written when Supabase is configured; remove any stale values
     // from before this upgrade so shared-device users cannot see each other's data.
     try {
+      localStorage.removeItem('kv_user');
       localStorage.removeItem('kv_user_accounts');
       localStorage.removeItem('kv_inventory_items');
       localStorage.removeItem('kv_transactions');
@@ -363,12 +365,12 @@ export const InventoryProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     localStorage.setItem('kv_organization_settings', JSON.stringify(orgSettings));
   }, [orgSettings]);
 
-  // Save active profile session (no PINs) to localStorage
+  // Save active profile session (no PINs) to sessionStorage
   useEffect(() => {
     if (user) {
-      localStorage.setItem('kv_user', JSON.stringify(user));
+      sessionStorage.setItem('kv_user', JSON.stringify(user));
     } else {
-      localStorage.removeItem('kv_user');
+      sessionStorage.removeItem('kv_user');
     }
   }, [user]);
 
@@ -485,6 +487,7 @@ export const InventoryProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     setPendingTransfers([]);
 
     try {
+      sessionStorage.removeItem('kv_user');
       localStorage.removeItem('kv_user');
     } catch {
       // ignore
@@ -784,7 +787,7 @@ export const InventoryProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       registeredAt: acc.registeredAt,
     };
     setUser(newUser);
-    localStorage.setItem('kv_user', JSON.stringify(newUser));
+    sessionStorage.setItem('kv_user', JSON.stringify(newUser));
 
     await syncAllFromSupabase();
 
@@ -940,7 +943,7 @@ export const InventoryProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       avatarUrl: resolvedAvatar,
     };
     setUser(updatedUser);
-    localStorage.setItem('kv_user', JSON.stringify(updatedUser));
+    sessionStorage.setItem('kv_user', JSON.stringify(updatedUser));
 
     setUserAccounts(prev =>
       prev.map(acc => {
@@ -1125,6 +1128,7 @@ export const InventoryProvider: React.FC<{ children: React.ReactNode }> = ({ chi
 
   const approveTransaction = (id: string) => {
     if (!user || (user.role !== 'Ketua Bengkel' && user.role !== 'PIC')) return;
+    if (processingTxIdsRef.current.has(id)) return;
     const transaction = transactions.find(t => t.id === id);
     if (!transaction || transaction.workshop !== user.workshop || transaction.status !== 'Menunggu Kelulusan') return;
 
@@ -1140,12 +1144,14 @@ export const InventoryProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       return;
     }
 
+    processingTxIdsRef.current.add(id);
+
     const isBarangLuak = item.kategori === 'habis_pakai' || transaction.kategori === 'habis_pakai';
 
-    // Deduct stock quantity (stok_semasa)
+    // Deduct stock quantity (stok_semasa), clamped >= 0
     const updatedItem: InventoryItem = {
       ...item,
-      quantity: item.quantity - transaction.quantity
+      quantity: Math.max(0, item.quantity - transaction.quantity)
     };
 
     const nextStatus = isBarangLuak ? 'Telah Diambil' : 'Diluluskan';
@@ -1162,28 +1168,34 @@ export const InventoryProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       )
     );
     if (isSupabaseConfigured) {
-      supabase
-        .from('kv_inventory_items')
-        .update({ quantity: updatedItem.quantity })
-        .eq('id', item.id)
-        .eq('workshop', user.workshop)
-        .then(({ error }) => {
-          if (error) {
-            console.error('[Supabase] Item quantity update error:', error.message);
-            syncAllFromSupabase();
-          }
-        });
-      supabase
-        .from('kv_transactions')
-        .update({ status: nextStatus })
-        .eq('id', id)
-        .eq('workshop', user.workshop)
-        .then(({ error }) => {
-          if (error) {
-            console.error('[Supabase] Transaction approve error:', error.message);
-            syncAllFromSupabase();
-          }
-        });
+      Promise.all([
+        supabase
+          .from('kv_inventory_items')
+          .update({ quantity: updatedItem.quantity })
+          .eq('id', item.id)
+          .eq('workshop', user.workshop)
+          .then(({ error }) => {
+            if (error) {
+              console.error('[Supabase] Item quantity update error:', error.message);
+              syncAllFromSupabase();
+            }
+          }),
+        supabase
+          .from('kv_transactions')
+          .update({ status: nextStatus })
+          .eq('id', id)
+          .eq('workshop', user.workshop)
+          .then(({ error }) => {
+            if (error) {
+              console.error('[Supabase] Transaction approve error:', error.message);
+              syncAllFromSupabase();
+            }
+          }),
+      ]).finally(() => {
+        processingTxIdsRef.current.delete(id);
+      });
+    } else {
+      processingTxIdsRef.current.delete(id);
     }
 
     const isLapse = item.kategori === 'habis_pakai';
@@ -1207,8 +1219,11 @@ export const InventoryProvider: React.FC<{ children: React.ReactNode }> = ({ chi
 
   const rejectTransaction = (id: string) => {
     if (!user || (user.role !== 'Ketua Bengkel' && user.role !== 'PIC')) return;
+    if (processingTxIdsRef.current.has(id)) return;
     const transaction = transactions.find(t => t.id === id);
     if (!transaction || transaction.workshop !== user.workshop || transaction.status !== 'Menunggu Kelulusan') return;
+
+    processingTxIdsRef.current.add(id);
 
     setTransactions(prev =>
       prev.map(t => (t.id === id ? { ...t, status: 'Ditolak' } : t))
@@ -1220,11 +1235,14 @@ export const InventoryProvider: React.FC<{ children: React.ReactNode }> = ({ chi
         .eq('id', id)
         .eq('workshop', user.workshop)
         .then(({ error }) => {
+          processingTxIdsRef.current.delete(id);
           if (error) {
             console.error('[Supabase] Transaction reject error:', error.message);
             syncAllFromSupabase();
           }
         });
+    } else {
+      processingTxIdsRef.current.delete(id);
     }
 
     addNotification(
@@ -1237,8 +1255,14 @@ export const InventoryProvider: React.FC<{ children: React.ReactNode }> = ({ chi
 
   const returnItems = (id: string, returnQty?: number, note?: string) => {
     if (!user || (user.role !== 'Ketua Bengkel' && user.role !== 'PIC')) return;
+    if (processingTxIdsRef.current.has(id)) return;
     const transaction = transactions.find(t => t.id === id);
     if (!transaction || transaction.workshop !== user.workshop || transaction.status !== 'Diluluskan') return;
+
+    processingTxIdsRef.current.add(id);
+    setTimeout(() => {
+      processingTxIdsRef.current.delete(id);
+    }, 1500);
 
     const item =
       items.find(i => i.id === transaction.itemId) ||
@@ -1411,10 +1435,18 @@ export const InventoryProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       quantity: Math.max(0, source.quantity - quantity),
     };
 
-    // 2. Try to find existing matching item in target store (same SKU)
-    const existingTarget = items.find(
-      i => i.store === targetStore && i.workshop === source.workshop && i.sku === source.sku
-    );
+    // 2. Try to find existing matching item in target store (same SKU, or fallback by normalized name)
+    const normalizedSourceName = source.name.trim().toLowerCase();
+    const existingTarget =
+      items.find(
+        i => i.store === targetStore && i.workshop === source.workshop && i.sku === source.sku
+      ) ||
+      items.find(
+        i =>
+          i.store === targetStore &&
+          i.workshop === source.workshop &&
+          i.name.trim().toLowerCase() === normalizedSourceName
+      );
 
     if (existingTarget) {
       const newQuantity = existingTarget.quantity + quantity;

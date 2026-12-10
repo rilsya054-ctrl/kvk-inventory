@@ -76,6 +76,7 @@ const TransferModal: React.FC<TransferModalProps> = ({ isOpen, onClose, item = n
     !item ? 'senarai' : initialTab
   );
   const [successMsg, setSuccessMsg] = useState('');
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
   useEffect(() => {
     if (isOpen) {
@@ -118,7 +119,8 @@ const TransferModal: React.FC<TransferModalProps> = ({ isOpen, onClose, item = n
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!item || !isValid) return;
+    if (!item || !isValid || isSubmitting) return;
+    setIsSubmitting(true);
     const qtyNum = Number(qty);
 
     if (isPIC) {
@@ -133,6 +135,7 @@ const TransferModal: React.FC<TransferModalProps> = ({ isOpen, onClose, item = n
     setTargetStore('');
     setQty(1);
     setCatatan('');
+    setTimeout(() => setIsSubmitting(false), 600);
   };
 
   // ── Render ──────────────────────────────────────────────────────────────────
@@ -454,48 +457,48 @@ const TransferModal: React.FC<TransferModalProps> = ({ isOpen, onClose, item = n
                   {isPIC && (
                     <button
                       type="submit"
-                      disabled={!isValid}
+                      disabled={!isValid || isSubmitting}
                       style={{
                         flex: 2, display: 'flex', alignItems: 'center', justifyContent: 'center',
                         gap: '0.5rem', border: 'none', borderRadius: '0.6rem',
                         padding: '0.6rem 1rem', fontSize: '0.85rem', fontWeight: 700,
-                        cursor: isValid ? 'pointer' : 'not-allowed',
-                        background: isValid
+                        cursor: isValid && !isSubmitting ? 'pointer' : 'not-allowed',
+                        background: isValid && !isSubmitting
                           ? 'linear-gradient(135deg, #4f46e5, #6366f1)'
                           : '#1e293b',
-                        color: isValid ? '#fff' : '#475569',
-                        boxShadow: isValid ? '0 4px 15px rgba(99,102,241,0.4)' : 'none',
+                        color: isValid && !isSubmitting ? '#fff' : '#475569',
+                        boxShadow: isValid && !isSubmitting ? '0 4px 15px rgba(99,102,241,0.4)' : 'none',
                         transition: 'all 0.15s',
                       }}
-                      onMouseEnter={e => { if (isValid) e.currentTarget.style.background = 'linear-gradient(135deg, #4338ca, #4f46e5)'; }}
-                      onMouseLeave={e => { if (isValid) e.currentTarget.style.background = 'linear-gradient(135deg, #4f46e5, #6366f1)'; }}
+                      onMouseEnter={e => { if (isValid && !isSubmitting) e.currentTarget.style.background = 'linear-gradient(135deg, #4338ca, #4f46e5)'; }}
+                      onMouseLeave={e => { if (isValid && !isSubmitting) e.currentTarget.style.background = 'linear-gradient(135deg, #4f46e5, #6366f1)'; }}
                     >
                       <IconSend />
-                      Hantar Permohonan Pindahan
+                      {isSubmitting ? 'Memproses...' : 'Hantar Permohonan Pindahan'}
                     </button>
                   )}
 
                   {isKetuaBengkel && (
                     <button
                       type="submit"
-                      disabled={!isValid}
+                      disabled={!isValid || isSubmitting}
                       style={{
                         flex: 2, display: 'flex', alignItems: 'center', justifyContent: 'center',
                         gap: '0.5rem', border: 'none', borderRadius: '0.6rem',
                         padding: '0.6rem 1rem', fontSize: '0.85rem', fontWeight: 700,
-                        cursor: isValid ? 'pointer' : 'not-allowed',
-                        background: isValid
+                        cursor: isValid && !isSubmitting ? 'pointer' : 'not-allowed',
+                        background: isValid && !isSubmitting
                           ? 'linear-gradient(135deg, #047857, #059669)'
                           : '#1e293b',
-                        color: isValid ? '#fff' : '#475569',
-                        boxShadow: isValid ? '0 4px 15px rgba(5,150,105,0.4)' : 'none',
+                        color: isValid && !isSubmitting ? '#fff' : '#475569',
+                        boxShadow: isValid && !isSubmitting ? '0 4px 15px rgba(5,150,105,0.4)' : 'none',
                         transition: 'all 0.15s',
                       }}
-                      onMouseEnter={e => { if (isValid) e.currentTarget.style.background = 'linear-gradient(135deg, #065f46, #047857)'; }}
-                      onMouseLeave={e => { if (isValid) e.currentTarget.style.background = 'linear-gradient(135deg, #047857, #059669)'; }}
+                      onMouseEnter={e => { if (isValid && !isSubmitting) e.currentTarget.style.background = 'linear-gradient(135deg, #065f46, #047857)'; }}
+                      onMouseLeave={e => { if (isValid && !isSubmitting) e.currentTarget.style.background = 'linear-gradient(135deg, #047857, #059669)'; }}
                     >
                       <IconCheck />
-                      Sahkan &amp; Laksana Pindahan
+                      {isSubmitting ? 'Memproses...' : 'Sahkan & Laksana Pindahan'}
                     </button>
                   )}
                 </div>

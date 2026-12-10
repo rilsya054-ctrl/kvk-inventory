@@ -992,13 +992,13 @@ export const RegisterPage: React.FC = () => {
                   id="reg-passcode-input"
                   type="password"
                   className="input-field"
-                  placeholder="Masukkan passcode (lalai: KV123)"
+                  placeholder="Masukkan kunci pengesahan bengkel"
                   value={regPasscode}
                   onChange={(e) => setRegPasscode(e.target.value)}
                   required
                 />
                 <span style={{ fontSize: '0.7rem', color: 'var(--text-muted)', marginTop: '0.25rem', display: 'block' }}>
-                  Diperlukan untuk mendaftar peranan pengurusan stor (lalai: <strong>KV123</strong>).
+                  Diperlukan untuk mendaftar peranan pengurusan stor.
                 </span>
               </div>
             )}

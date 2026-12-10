@@ -113,6 +113,17 @@ export const DashboardPage: React.FC = () => {
 
   const [activeTab, setActiveTab] = useState<TabType>('dashboard');
   const [searchTerm, setSearchTerm] = useState('');
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [processingTxId, setProcessingTxId] = useState<string | null>(null);
+
+  const handleTxAction = (id: string, action: (txId: string) => void) => {
+    if (processingTxId === id) return;
+    setProcessingTxId(id);
+    action(id);
+    setTimeout(() => {
+      setProcessingTxId((prev) => (prev === id ? null : prev));
+    }, 800);
+  };
 
   // Settings Page States (only Ketua Bengkel can edit organization settings)
   const [settingsTab, setSettingsTab] = useState<'organisasi' | 'peribadi'>(() =>
@@ -225,14 +236,16 @@ export const DashboardPage: React.FC = () => {
 
   const handleConfirmReturnSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!returnModalTx) return;
+    if (!returnModalTx || isSubmitting) return;
     if (returnQtyInput === '' || Number(returnQtyInput) < 1 || Number(returnQtyInput) > returnModalTx.quantity) {
       alert(`Sila masukkan kuantiti pulangan antara 1 hingga ${returnModalTx.quantity}.`);
       return;
     }
+    setIsSubmitting(true);
     returnItems(returnModalTx.id, Number(returnQtyInput), returnNoteInput);
     setReturnModalTx(null);
     setReturnNoteInput('');
+    setTimeout(() => setIsSubmitting(false), 600);
   };
 
   // Pending transfer count for this workshop (Ketua Bengkel only)
@@ -467,6 +480,7 @@ export const DashboardPage: React.FC = () => {
 
   const handleAddSubmit = (e: React.FormEvent) => {
     e.preventDefault();
+    if (isSubmitting) return;
     if (!itemName.trim()) {
       alert('Sila isi Nama Barang.');
       return;
@@ -483,6 +497,7 @@ export const DashboardPage: React.FC = () => {
     // Auto-build SKU from kategori prefix in background
     const finalSku = `${itemKodKategori}-${Date.now().toString(36).toUpperCase().slice(-4)}`;
 
+    setIsSubmitting(true);
     addItem({
       name: itemName.trim(),
       brand: 'N/A',
@@ -494,6 +509,7 @@ export const DashboardPage: React.FC = () => {
       stokMinima: itemStokMinima === '' ? 0 : Number(itemStokMinima)
     });
     setIsAddModalOpen(false);
+    setTimeout(() => setIsSubmitting(false), 600);
   };
 
   const handleOpenEditModal = (item: InventoryItem) => {
@@ -524,7 +540,7 @@ export const DashboardPage: React.FC = () => {
 
   const handleEditSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!selectedItem) return;
+    if (!selectedItem || isSubmitting) return;
     if (!itemName.trim()) return;
     if (itemQty === '' || itemQty < 0) {
       alert('Sila isi kuantiti baki yang sah.');
@@ -540,6 +556,7 @@ export const DashboardPage: React.FC = () => {
     const existingSuffix = selectedItem.sku.split('-').slice(1).join('-');
     const updatedSku = `${itemKodKategori}-${existingSuffix || Date.now().toString(36).toUpperCase().slice(-4)}`;
 
+    setIsSubmitting(true);
     const newQty = Number(itemQty);
     const oldQty = selectedItem.quantity;
     updateItem({
@@ -558,6 +575,7 @@ export const DashboardPage: React.FC = () => {
     }, oldQty);
     setIsEditModalOpen(false);
     setSelectedItem(null);
+    setTimeout(() => setIsSubmitting(false), 600);
   };
 
   const handleDeleteItem = (id: string) => {
@@ -806,7 +824,13 @@ export const DashboardPage: React.FC = () => {
       alert('Sila tentukan tarikh jangka pulang.');
       return;
     }
+    if (selectedItem.kategori === 'peralatan' && borrowStartDate && borrowReturnDate < borrowStartDate) {
+      alert('Tarikh jangka pulang tidak boleh lebih awal daripada tarikh mahu pinjam.');
+      return;
+    }
+    if (isSubmitting) return;
 
+    setIsSubmitting(true);
     requestBorrow(
       selectedItem.id,
       qty,
@@ -816,6 +840,7 @@ export const DashboardPage: React.FC = () => {
     );
     setIsBorrowModalOpen(false);
     setSelectedItem(null);
+    setTimeout(() => setIsSubmitting(false), 600);
   };
 
   // Helper icons as SVG elements
@@ -2294,19 +2319,21 @@ export const DashboardPage: React.FC = () => {
                               <div className="loan-actions">
                                 <button
                                   id={`approve-btn-${loan.id}`}
-                                  onClick={() => approveTransaction(loan.id)}
+                                  onClick={() => handleTxAction(loan.id, approveTransaction)}
+                                  disabled={processingTxId === loan.id}
                                   className="btn"
                                   style={{ flexGrow: 1, backgroundColor: 'var(--success)' }}
                                 >
-                                  Luluskan
+                                  {processingTxId === loan.id ? 'Memproses...' : 'Luluskan'}
                                 </button>
                                 <button
                                   id={`reject-btn-${loan.id}`}
-                                  onClick={() => rejectTransaction(loan.id)}
+                                  onClick={() => handleTxAction(loan.id, rejectTransaction)}
+                                  disabled={processingTxId === loan.id}
                                   className="btn btn-danger"
                                   style={{ flexGrow: 1 }}
                                 >
-                                  Tolak
+                                  {processingTxId === loan.id ? 'Memproses...' : 'Tolak'}
                                 </button>
                               </div>
                             </div>
@@ -4280,7 +4307,7 @@ export const DashboardPage: React.FC = () => {
                   </div>
 
                   {/* ── 5, 6, 7. QTY + UNIT + MINIMA ─────── */}
-                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '0.75rem', marginBottom: '0.5rem' }}>
+                  <div className="form-row-3" style={{ marginBottom: '0.5rem' }}>
                     <div className="form-group">
                       <label style={{ display: 'block', marginBottom: '0.4rem', fontWeight: 600, fontSize: '0.82rem', color: 'var(--text-secondary)', textTransform: 'uppercase', letterSpacing: '0.06em' }}>
                         5 · Kuantiti Mula *
@@ -4335,12 +4362,12 @@ export const DashboardPage: React.FC = () => {
                   <button type="button" className="btn btn-secondary" onClick={() => setIsAddModalOpen(false)}>
                     Batal
                   </button>
-                  <button type="submit" className="btn" style={{
+                  <button type="submit" disabled={isSubmitting} className="btn" style={{
                     background: itemKategori === 'peralatan'
                       ? 'linear-gradient(135deg, #4f46e5, #7c3aed)'
                       : 'linear-gradient(135deg, #0891b2, #06b6d4)',
                   }}>
-                    {itemKategori === 'peralatan' ? '🔧' : '🧪'} Simpan Barang
+                    {isSubmitting ? '⏳ Memproses...' : `${itemKategori === 'peralatan' ? '🔧' : '🧪'} Simpan Barang`}
                   </button>
                 </div>
               </form>
@@ -4541,7 +4568,7 @@ export const DashboardPage: React.FC = () => {
                   </div>
 
                   {/* ── 5, 6, 7. QTY + UNIT + MINIMA ─────── */}
-                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '0.75rem', marginBottom: '0.5rem' }}>
+                  <div className="form-row-3" style={{ marginBottom: '0.5rem' }}>
                     <div className="form-group">
                       <label style={{ display: 'block', marginBottom: '0.4rem', fontWeight: 600, fontSize: '0.82rem', color: 'var(--text-secondary)', textTransform: 'uppercase', letterSpacing: '0.06em' }}>
                         5 · Kuantiti Baki *
@@ -4598,11 +4625,11 @@ export const DashboardPage: React.FC = () => {
                   <button type="button" className="btn btn-secondary" onClick={() => setIsEditModalOpen(false)}>
                     Batal
                   </button>
-                  <button type="submit" className="btn" style={{
+                  <button type="submit" disabled={isSubmitting} className="btn" style={{
                     background: 'linear-gradient(135deg, #5b21b6, #7c3aed)',
                     boxShadow: '0 4px 15px rgba(124,58,237,0.35)',
                   }}>
-                    ✏️ Simpan Perubahan
+                    {isSubmitting ? '⏳ Memproses...' : '✏️ Simpan Perubahan'}
                   </button>
                 </div>
               </form>
@@ -4686,6 +4713,7 @@ export const DashboardPage: React.FC = () => {
                     <input
                       type="date"
                       className="input-field"
+                      min={borrowStartDate || undefined}
                       value={borrowReturnDate}
                       onChange={(e) => setBorrowReturnDate(e.target.value)}
                       required
@@ -4722,8 +4750,8 @@ export const DashboardPage: React.FC = () => {
                 <button type="button" className="btn btn-secondary" onClick={() => setIsBorrowModalOpen(false)}>
                   Batal
                 </button>
-                <button type="submit" className="btn" style={{ background: selectedItem.kategori === 'peralatan' ? '' : 'linear-gradient(135deg, var(--secondary), var(--secondary))' }}>
-                  {selectedItem.kategori === 'peralatan' ? 'Hantar Permohonan Pinjam' : 'Minta Barang Luak'}
+                <button type="submit" disabled={isSubmitting} className="btn" style={{ background: selectedItem.kategori === 'peralatan' ? '' : 'linear-gradient(135deg, var(--secondary), var(--secondary))' }}>
+                  {isSubmitting ? 'Memproses...' : (selectedItem.kategori === 'peralatan' ? 'Hantar Permohonan Pinjam' : 'Minta Barang Luak')}
                 </button>
               </div>
             </form>
@@ -4812,8 +4840,8 @@ export const DashboardPage: React.FC = () => {
                   <button type="button" className="btn btn-secondary" onClick={() => setReturnModalTx(null)}>
                     Batal
                   </button>
-                  <button type="submit" className="btn">
-                    Sahkan Pemulangan
+                  <button type="submit" disabled={isSubmitting} className="btn">
+                    {isSubmitting ? 'Memproses...' : 'Sahkan Pemulangan'}
                   </button>
                 </div>
               </form>
