@@ -644,11 +644,48 @@ export const DashboardPage: React.FC = () => {
   };
 
   const handleExportExcel = async () => {
-    const XLSX = await import('xlsx');
-    const rows = searchedItems.map((item, index) => {
+    const ExcelJSModule = await import('exceljs');
+    const ExcelJS = ExcelJSModule.default ?? ExcelJSModule;
+    const workbook = new ExcelJS.Workbook();
+    workbook.creator = 'KV Inventori';
+    workbook.created = new Date();
+
+    const ws = workbook.addWorksheet('Inventori', {
+      views: [{ state: 'frozen', ySplit: 1 }],
+    });
+
+    ws.columns = [
+      { header: 'BIL', key: 'bil', width: 8 },
+      { header: 'NAMA ALATAN', key: 'nama', width: 34 },
+      { header: 'JENIS', key: 'jenis', width: 20 },
+      { header: 'KATEGORI', key: 'kategori', width: 16 },
+      { header: 'KEDUDUKAN', key: 'kedudukan', width: 20 },
+      { header: 'BAKI STOK', key: 'baki', width: 14 },
+      { header: 'HAD STOK MIN', key: 'hadMin', width: 16 },
+      { header: 'UNIT', key: 'unit', width: 14 },
+      { header: 'STATUS', key: 'status', width: 18 },
+    ];
+
+    const headerRow = ws.getRow(1);
+    headerRow.height = 24;
+    headerRow.eachCell((cell) => {
+      cell.font = { bold: true, color: { argb: 'FFFFFFFF' }, size: 11 };
+      cell.fill = {
+        type: 'pattern',
+        pattern: 'solid',
+        fgColor: { argb: 'FF1E293B' },
+      };
+      cell.alignment = { vertical: 'middle', horizontal: 'center' };
+      cell.border = {
+        bottom: { style: 'medium', color: { argb: 'FF0F766E' } },
+      };
+    });
+
+    searchedItems.forEach((item, index) => {
       const skuPrefix = item.sku.split('-')[0].toUpperCase();
       const kategoriCode = skuPrefix || (item.kategori === 'peralatan' ? 'AT' : 'AK');
-      
+      const jenisLabel = item.kategori === 'peralatan' ? 'Peralatan' : 'Bahan Habis Guna';
+
       let statusStr = 'Tersedia';
       if (item.quantity === 0) {
         statusStr = 'Kehabisan Stok';
@@ -656,31 +693,98 @@ export const DashboardPage: React.FC = () => {
         statusStr = 'Stok Rendah';
       }
 
-      return {
-        'BIL': index + 1,
-        'NAMA ALATAN': item.name,
-        'KATEGORI': kategoriCode,
-        'KEDUDUKAN': item.location || '—',
-        'BAKI STOK': item.quantity,
-        'UNIT': item.unit,
-        'STATUS': statusStr
+      const added = ws.addRow([
+        index + 1,
+        item.name,
+        jenisLabel,
+        kategoriCode,
+        item.location || '—',
+        item.quantity,
+        item.stokMinima,
+        item.unit,
+        statusStr,
+      ]);
+
+      added.eachCell((cell, colNumber) => {
+        cell.alignment = {
+          vertical: 'middle',
+          horizontal: colNumber === 1 || colNumber === 6 || colNumber === 7 ? 'center' : 'left',
+        };
+      });
+    });
+
+    // Auto-fit column widths
+    ws.columns.forEach((col) => {
+      let maxLen = String(col.header || '').length;
+      col.eachCell?.({ includeEmpty: false }, (cell) => {
+        const len = String(cell.value ?? '').length;
+        if (len > maxLen) maxLen = len;
+      });
+      col.width = Math.max(col.width || 10, Math.min(maxLen + 4, 48));
+    });
+
+    // Native Excel Data Validation dropdowns on Rows 2..(rows.length + 200)
+    const jenisCsv = 'Peralatan,Bahan Habis Guna';
+    const catCodes = Array.from(
+      new Set([
+        ...workshopCategories.map(c => c.code.toUpperCase()),
+        ...searchedItems.map(i => i.sku.split('-')[0].toUpperCase()).filter(Boolean),
+      ])
+    );
+    const categoryCsv = (catCodes.length > 0 ? catCodes : ['AT', 'AK']).join(',');
+    const unitCsv = 'unit,set,kotak,pcs,meter,liter,botol,gulung,batang,pasang,roll,tong,biji,keping';
+    const statusCsv = 'Tersedia,Stok Rendah,Kehabisan Stok';
+    const maxDropdownRow = searchedItems.length + 200;
+
+    for (let rowIdx = 2; rowIdx <= maxDropdownRow; rowIdx++) {
+      ws.getCell(rowIdx, 3).dataValidation = {
+        type: 'list',
+        allowBlank: false,
+        showErrorMessage: true,
+        errorStyle: 'error',
+        errorTitle: 'Jenis Tidak Sah / Invalid Type',
+        error: `Sila pilih jenis daripada dropdown (${jenisCsv}).`,
+        formulae: [`"${jenisCsv}"`],
       };
+
+      ws.getCell(rowIdx, 4).dataValidation = {
+        type: 'list',
+        allowBlank: false,
+        showErrorMessage: true,
+        errorStyle: 'error',
+        errorTitle: 'Kategori Tidak Sah / Invalid Category',
+        error: `Sila pilih kod kategori daripada dropdown (${categoryCsv}).`,
+        formulae: [`"${categoryCsv}"`],
+      };
+
+      ws.getCell(rowIdx, 8).dataValidation = {
+        type: 'list',
+        allowBlank: true,
+        showErrorMessage: false,
+        formulae: [`"${unitCsv}"`],
+      };
+
+      ws.getCell(rowIdx, 9).dataValidation = {
+        type: 'list',
+        allowBlank: true,
+        showErrorMessage: false,
+        formulae: [`"${statusCsv}"`],
+      };
+    }
+
+    const buffer = await workbook.xlsx.writeBuffer();
+    const blob = new Blob([buffer], {
+      type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
     });
-
-    const worksheet = XLSX.utils.json_to_sheet(rows);
-
-    const maxLens = Object.keys(rows[0] || {}).map(key => {
-      const headerLen = key.length;
-      const colValuesLen = rows.map(row => String((row as any)[key] || '').length);
-      return Math.max(headerLen, ...colValuesLen);
-    });
-    worksheet['!cols'] = maxLens.map(len => ({ wch: Math.max(len + 3, 10) }));
-
-    const workbook = XLSX.utils.book_new();
-    XLSX.utils.book_append_sheet(workbook, worksheet, 'Inventori');
-
+    const url = URL.createObjectURL(blob);
     const todayStr = new Date().toISOString().split('T')[0];
-    XLSX.writeFile(workbook, `Laporan_Inventori_KV_${todayStr}.xlsx`);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `Laporan_Inventori_KV_${todayStr}.xlsx`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
   };
 
   const handleExportPDF = async () => {
@@ -2036,9 +2140,12 @@ export const DashboardPage: React.FC = () => {
                     <tr>
                       <th style={{ width: '48px', textAlign: 'center' }}>{t('th_no')}</th>
                       <th>{t('th_item_name')}</th>
+                      <th>{lang === 'en' ? 'TYPE' : 'JENIS'}</th>
                       <th>{t('th_category')}</th>
                       <th>{t('th_location')}</th>
                       <th>{t('th_stock')}</th>
+                      <th>{lang === 'en' ? 'MIN STOCK' : 'HAD STOK MIN'}</th>
+                      <th>UNIT</th>
                       <th>{t('th_status')}</th>
                       <th style={{ textAlign: 'right' }}>{t('th_actions')}</th>
                     </tr>
@@ -2089,7 +2196,27 @@ export const DashboardPage: React.FC = () => {
                             </div>
                           </td>
 
-                          {/* 3. KATEGORI badge */}
+                          {/* 3. JENIS */}
+                          <td>
+                            <span style={{
+                              display: 'inline-flex',
+                              alignItems: 'center',
+                              fontSize: '0.72rem',
+                              fontWeight: 700,
+                              padding: '0.2rem 0.55rem',
+                              borderRadius: '999px',
+                              whiteSpace: 'nowrap',
+                              background: item.kategori === 'peralatan' ? 'rgba(99, 102, 241, 0.14)' : 'rgba(34, 211, 238, 0.12)',
+                              color: item.kategori === 'peralatan' ? '#a5b4fc' : '#22d3ee',
+                              border: item.kategori === 'peralatan' ? '1px solid rgba(99, 102, 241, 0.28)' : '1px solid rgba(34, 211, 238, 0.28)',
+                            }}>
+                              {item.kategori === 'peralatan'
+                                ? (lang === 'en' ? 'Equipment' : 'Peralatan')
+                                : (lang === 'en' ? 'Consumable' : 'Bahan Habis Guna')}
+                            </span>
+                          </td>
+
+                          {/* 4. KATEGORI badge */}
                           <td>
                             <span
                               title={categoryTooltip}
@@ -2111,7 +2238,7 @@ export const DashboardPage: React.FC = () => {
                             </span>
                           </td>
 
-                          {/* 4. KEDUDUKAN */}
+                          {/* 5. KEDUDUKAN */}
                           <td>
                             <span style={{
                               display: 'inline-flex',
@@ -2128,7 +2255,7 @@ export const DashboardPage: React.FC = () => {
                             </span>
                           </td>
 
-                          {/* 5. BAKI STOK */}
+                          {/* 6. BAKI STOK */}
                           <td>
                             <span style={{ fontWeight: 700, fontSize: '1rem', color: item.quantity === 0 ? 'var(--danger)' : item.quantity <= item.stokMinima ? 'var(--warning)' : 'var(--text-primary)' }}>
                               {item.quantity}
@@ -2136,10 +2263,19 @@ export const DashboardPage: React.FC = () => {
                             <span style={{ color: 'var(--text-muted)', fontSize: '0.78rem', margin: '0 0.2rem' }}>
                               / {item.totalQuantity}
                             </span>
-                            <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>{item.unit}</span>
                           </td>
 
-                          {/* 6. STATUS */}
+                          {/* 7. HAD STOK MIN */}
+                          <td style={{ fontWeight: 600, color: 'var(--text-secondary)', fontSize: '0.88rem' }}>
+                            {item.stokMinima}
+                          </td>
+
+                          {/* 8. UNIT */}
+                          <td style={{ color: 'var(--text-secondary)', fontSize: '0.85rem' }}>
+                            {item.unit}
+                          </td>
+
+                          {/* 9. STATUS */}
                           <td>
                             {item.quantity === 0 ? (
                               <span className="badge-status out">{t('inv_status_out')}</span>
@@ -2150,7 +2286,7 @@ export const DashboardPage: React.FC = () => {
                             )}
                           </td>
 
-                          {/* 7. TINDAKAN */}
+                          {/* 10. TINDAKAN */}
                           <td style={{ textAlign: 'right' }}>
                             <div className="action-buttons" style={{ justifyContent: 'flex-end' }}>
                               {user.role === 'Pensyarah' ? (

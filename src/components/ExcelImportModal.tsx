@@ -55,22 +55,24 @@ const KATEGORI_LIST: [string, string][] = [
   ['ICT', 'Teknologi Maklumat & Komunikasi'],
 ];
 
-// 7 Official Template Headers in order (selaras dengan Eksport Excel)
+// 9 Official Template Headers in order (selaras dengan Eksport Excel & Jadual Inventori)
 const TEMPLATE_HEADERS = [
   'BIL',
   'NAMA ALATAN',
+  'JENIS',
   'KATEGORI',
   'KEDUDUKAN',
   'BAKI STOK',
+  'HAD STOK MIN',
   'UNIT',
   'STATUS',
 ];
 
 const TEMPLATE_SAMPLE_ROWS = [
-  [1, 'Leak Detector Refrigerant Gas', 'AKT', 'Rak Logam 1', 4, 'unit', 'Tersedia'],
-  [2, 'Spanar Kombinasi 10mm', 'AT', 'Rak Logam 2', 10, 'unit', 'Tersedia'],
-  [3, 'Pita Elektrik 3M', 'AKE', 'Rak Logam 3', 3, 'roll', 'Stok Rendah'],
-  [4, 'Gas Pendingin R32 (Silinder)', 'KGM', 'Rak Khas Gas', 0, 'tong', 'Kehabisan Stok'],
+  [1, 'Leak Detector Refrigerant Gas', 'Peralatan', 'AKT', 'Rak Logam 1', 4, 2, 'unit', 'Tersedia'],
+  [2, 'Spanar Kombinasi 10mm', 'Peralatan', 'AT', 'Rak Logam 2', 10, 5, 'unit', 'Tersedia'],
+  [3, 'Pita Elektrik 3M', 'Bahan Habis Guna', 'AKE', 'Rak Logam 3', 3, 5, 'roll', 'Stok Rendah'],
+  [4, 'Gas Pendingin R32 (Silinder)', 'Bahan Habis Guna', 'KGM', 'Rak Khas Gas', 0, 2, 'tong', 'Kehabisan Stok'],
 ];
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
@@ -270,15 +272,17 @@ const downloadTemplate = async (workshop?: string) => {
     views: [{ state: 'frozen', ySplit: 1 }],
   });
 
-  // Column widths: 7 Lajur Rasmi (BIL hingga STATUS)
+  // Column widths: 9 Lajur Rasmi (BIL hingga STATUS)
   ws.columns = [
     { header: TEMPLATE_HEADERS[0], key: 'bil', width: 8 },
     { header: TEMPLATE_HEADERS[1], key: 'nama', width: 34 },
-    { header: TEMPLATE_HEADERS[2], key: 'kategori', width: 16 },
-    { header: TEMPLATE_HEADERS[3], key: 'kedudukan', width: 20 },
-    { header: TEMPLATE_HEADERS[4], key: 'baki', width: 14 },
-    { header: TEMPLATE_HEADERS[5], key: 'unit', width: 14 },
-    { header: TEMPLATE_HEADERS[6], key: 'status', width: 18 },
+    { header: TEMPLATE_HEADERS[2], key: 'jenis', width: 20 },
+    { header: TEMPLATE_HEADERS[3], key: 'kategori', width: 16 },
+    { header: TEMPLATE_HEADERS[4], key: 'kedudukan', width: 20 },
+    { header: TEMPLATE_HEADERS[5], key: 'baki', width: 14 },
+    { header: TEMPLATE_HEADERS[6], key: 'hadMin', width: 16 },
+    { header: TEMPLATE_HEADERS[7], key: 'unit', width: 14 },
+    { header: TEMPLATE_HEADERS[8], key: 'status', width: 18 },
   ];
 
   // Style Row 1 (headers): bold white text on dark navy fill
@@ -303,7 +307,7 @@ const downloadTemplate = async (workshop?: string) => {
     added.eachCell((cell, colNumber) => {
       cell.alignment = {
         vertical: 'middle',
-        horizontal: colNumber === 1 || colNumber === 5 ? 'center' : 'left',
+        horizontal: colNumber === 1 || colNumber === 6 || colNumber === 7 ? 'center' : 'left',
       };
     });
   });
@@ -317,14 +321,26 @@ const downloadTemplate = async (workshop?: string) => {
   workshopCats.forEach((c) => mergedCatEntries.set(c.code.toUpperCase(), c.label));
   const categoryCodes = Array.from(mergedCatEntries.keys());
 
+  const jenisCsv = 'Peralatan,Bahan Habis Guna';
   const categoryCsv = categoryCodes.join(',');
   const unitCsv = TEMPLATE_UNIT_LIST.join(',');
   const statusCsv = 'Tersedia,Stok Rendah,Kehabisan Stok';
 
   // Apply Excel Data Validation dropdowns to Rows 2..500
   for (let rowIdx = 2; rowIdx <= 500; rowIdx++) {
-    // Column C: KATEGORI (strict dropdown)
+    // Column C: JENIS (strict dropdown)
     ws.getCell(rowIdx, 3).dataValidation = {
+      type: 'list',
+      allowBlank: false,
+      showErrorMessage: true,
+      errorStyle: 'error',
+      errorTitle: 'Jenis Tidak Sah / Invalid Type',
+      error: `Sila pilih jenis daripada dropdown (${jenisCsv}).`,
+      formulae: [`"${jenisCsv}"`],
+    };
+
+    // Column D: KATEGORI (strict dropdown)
+    ws.getCell(rowIdx, 4).dataValidation = {
       type: 'list',
       allowBlank: false,
       showErrorMessage: true,
@@ -334,16 +350,16 @@ const downloadTemplate = async (workshop?: string) => {
       formulae: [`"${categoryCsv}"`],
     };
 
-    // Column F: UNIT (dropdown with custom values allowed)
-    ws.getCell(rowIdx, 6).dataValidation = {
+    // Column H: UNIT (dropdown with custom values allowed)
+    ws.getCell(rowIdx, 8).dataValidation = {
       type: 'list',
       allowBlank: true,
       showErrorMessage: false,
       formulae: [`"${unitCsv}"`],
     };
 
-    // Column G: STATUS (helpful dropdown)
-    ws.getCell(rowIdx, 7).dataValidation = {
+    // Column I: STATUS (helpful dropdown)
+    ws.getCell(rowIdx, 9).dataValidation = {
       type: 'list',
       allowBlank: true,
       showErrorMessage: false,
@@ -368,9 +384,11 @@ const downloadTemplate = async (workshop?: string) => {
   const guideRows: [string, string][] = [
     ['BIL', 'Nombor urutan baris (cth: 1, 2, 3...). / Row sequence number.'],
     ['NAMA ALATAN', 'Nama penuh alatan atau bahan (wajib diisi). / Full item or material name (required).'],
-    ['KATEGORI', 'Pilih kod kategori daripada dropdown pada lajur C (wajib sah). / Select a valid category code from the dropdown in column C (strict).'],
+    ['JENIS', 'Pilih daripada dropdown pada lajur C: Peralatan atau Bahan Habis Guna. / Select from column C dropdown: Equipment or Consumable.'],
+    ['KATEGORI', 'Pilih kod kategori daripada dropdown pada lajur D (wajib sah). / Select a valid category code from the dropdown in column D (strict).'],
     ['KEDUDUKAN', 'Lokasi rak atau stor simpanan (cth: Rak Logam 1). / Rack or storage location.'],
     ['BAKI STOK', 'Nombor bulat kuantiti stok semasa (cth: 4). / Whole number for current stock quantity.'],
+    ['HAD STOK MIN', 'Nombor bulat had stok minima untuk amaran stok rendah (cth: 5). / Whole number for minimum stock threshold (default: 5).'],
     ['UNIT', 'Pilih daripada dropdown (unit, set, kotak, pcs, meter, liter, botol, gulung, batang, pasang) atau taip unit lain jika perlu. / Select from dropdown or type custom unit.'],
     ['STATUS', 'Pilihan: Tersedia, Stok Rendah, atau Kehabisan Stok. / Optional status label.'],
     ['', ''],
