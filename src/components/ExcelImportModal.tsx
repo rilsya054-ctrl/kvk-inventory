@@ -55,26 +55,23 @@ const KATEGORI_LIST: [string, string][] = [
   ['ICT', 'Teknologi Maklumat & Komunikasi'],
 ];
 
-// 9 Official Standardized Template Headers (selaras dengan Import Preview, Eksport Excel & Jadual Inventori)
-const getTemplateHeaders = (lang: 'ms' | 'en') =>
-  lang === 'en'
-    ? ['NO.', 'ITEM NAME', 'TYPE', 'CATEGORY', 'LOCATION', 'STOCK', 'MIN STOCK', 'UNIT', 'STATUS']
-    : ['BIL', 'NAMA ALATAN', 'JENIS', 'KATEGORI', 'KEDUDUKAN', 'BAKI STOK', 'HAD STOK MIN', 'UNIT', 'STATUS'];
+// 7 Official Template Headers in order (selaras dengan Eksport Excel)
+const TEMPLATE_HEADERS = [
+  'BIL',
+  'NAMA ALATAN',
+  'KATEGORI',
+  'KEDUDUKAN',
+  'BAKI STOK',
+  'UNIT',
+  'STATUS',
+];
 
-const getTemplateSampleRows = (lang: 'ms' | 'en') =>
-  lang === 'en'
-    ? [
-        [1, 'Leak Detector Refrigerant Gas', 'Equipment', 'AKT', 'Metal Rack 1', 4, 2, 'unit', 'Available'],
-        [2, 'Combination Spanner 10mm', 'Equipment', 'AT', 'Metal Rack 2', 10, 5, 'unit', 'Available'],
-        [3, '3M Electrical Tape', 'Consumable', 'AKE', 'Metal Rack 3', 3, 5, 'roll', 'Low Stock'],
-        [4, 'R32 Refrigerant Gas (Cylinder)', 'Consumable', 'KGM', 'Gas Storage Rack', 0, 2, 'tong', 'Out of Stock'],
-      ]
-    : [
-        [1, 'Leak Detector Refrigerant Gas', 'Peralatan', 'AKT', 'Rak Logam 1', 4, 2, 'unit', 'Tersedia'],
-        [2, 'Spanar Kombinasi 10mm', 'Peralatan', 'AT', 'Rak Logam 2', 10, 5, 'unit', 'Tersedia'],
-        [3, 'Pita Elektrik 3M', 'Bahan Habis Guna', 'AKE', 'Rak Logam 3', 3, 5, 'roll', 'Stok Rendah'],
-        [4, 'Gas Pendingin R32 (Silinder)', 'Bahan Habis Guna', 'KGM', 'Rak Khas Gas', 0, 2, 'tong', 'Kehabisan Stok'],
-      ];
+const TEMPLATE_SAMPLE_ROWS = [
+  [1, 'Leak Detector Refrigerant Gas', 'AKT', 'Rak Logam 1', 4, 'unit', 'Tersedia'],
+  [2, 'Spanar Kombinasi 10mm', 'AT', 'Rak Logam 2', 10, 'unit', 'Tersedia'],
+  [3, 'Pita Elektrik 3M', 'AKE', 'Rak Logam 3', 3, 'roll', 'Stok Rendah'],
+  [4, 'Gas Pendingin R32 (Silinder)', 'KGM', 'Rak Khas Gas', 0, 'tong', 'Kehabisan Stok'],
+];
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
@@ -177,7 +174,6 @@ const HEADER_MAP: Record<string, TargetField> = {
   'baki kuantiti': 'kuantitiBaki',
   'kuantiti': 'kuantitiBaki',
   'baki': 'kuantitiBaki',
-  'stock': 'kuantitiBaki',
   'quantity': 'kuantitiBaki',
   'qty': 'kuantitiBaki',
   'balance': 'kuantitiBaki',
@@ -263,31 +259,26 @@ const TEMPLATE_UNIT_LIST = [
   'keping',
 ];
 
-const downloadTemplate = async (workshop?: string, lang: 'ms' | 'en' = 'ms') => {
+const downloadTemplate = async (workshop?: string) => {
   const ExcelJSModule = await import('exceljs');
   const ExcelJS = ExcelJSModule.default ?? ExcelJSModule;
   const workbook = new ExcelJS.Workbook();
   workbook.creator = 'KV Inventori';
   workbook.created = new Date();
 
-  const headers = getTemplateHeaders(lang);
-  const sampleRows = getTemplateSampleRows(lang);
-
   const ws = workbook.addWorksheet('Inventori', {
     views: [{ state: 'frozen', ySplit: 1 }],
   });
 
-  // Column widths: 9 Standardized Columns (BIL/NO. hingga STATUS)
+  // Column widths: 7 Lajur Rasmi (BIL hingga STATUS)
   ws.columns = [
-    { header: headers[0], key: 'bil', width: 8 },
-    { header: headers[1], key: 'nama', width: 34 },
-    { header: headers[2], key: 'jenis', width: 20 },
-    { header: headers[3], key: 'kategori', width: 16 },
-    { header: headers[4], key: 'kedudukan', width: 20 },
-    { header: headers[5], key: 'baki', width: 13 },
-    { header: headers[6], key: 'hadMin', width: 15 },
-    { header: headers[7], key: 'unit', width: 14 },
-    { header: headers[8], key: 'status', width: 18 },
+    { header: TEMPLATE_HEADERS[0], key: 'bil', width: 8 },
+    { header: TEMPLATE_HEADERS[1], key: 'nama', width: 34 },
+    { header: TEMPLATE_HEADERS[2], key: 'kategori', width: 16 },
+    { header: TEMPLATE_HEADERS[3], key: 'kedudukan', width: 20 },
+    { header: TEMPLATE_HEADERS[4], key: 'baki', width: 14 },
+    { header: TEMPLATE_HEADERS[5], key: 'unit', width: 14 },
+    { header: TEMPLATE_HEADERS[6], key: 'status', width: 18 },
   ];
 
   // Style Row 1 (headers): bold white text on dark navy fill
@@ -307,12 +298,12 @@ const downloadTemplate = async (workshop?: string, lang: 'ms' | 'en' = 'ms') => 
   });
 
   // Add sample rows (Rows 2..5)
-  sampleRows.forEach((row) => {
+  TEMPLATE_SAMPLE_ROWS.forEach((row) => {
     const added = ws.addRow(row);
     added.eachCell((cell, colNumber) => {
       cell.alignment = {
         vertical: 'middle',
-        horizontal: colNumber === 1 || colNumber === 6 || colNumber === 7 ? 'center' : 'left',
+        horizontal: colNumber === 1 || colNumber === 5 ? 'center' : 'left',
       };
     });
   });
@@ -326,26 +317,14 @@ const downloadTemplate = async (workshop?: string, lang: 'ms' | 'en' = 'ms') => 
   workshopCats.forEach((c) => mergedCatEntries.set(c.code.toUpperCase(), c.label));
   const categoryCodes = Array.from(mergedCatEntries.keys());
 
-  const jenisCsv = lang === 'en' ? 'Equipment,Consumable' : 'Peralatan,Bahan Habis Guna';
   const categoryCsv = categoryCodes.join(',');
   const unitCsv = TEMPLATE_UNIT_LIST.join(',');
-  const statusCsv = lang === 'en' ? 'Available,Low Stock,Out of Stock' : 'Tersedia,Stok Rendah,Kehabisan Stok';
+  const statusCsv = 'Tersedia,Stok Rendah,Kehabisan Stok';
 
   // Apply Excel Data Validation dropdowns to Rows 2..500
   for (let rowIdx = 2; rowIdx <= 500; rowIdx++) {
-    // Column C: JENIS / TYPE (strict dropdown)
+    // Column C: KATEGORI (strict dropdown)
     ws.getCell(rowIdx, 3).dataValidation = {
-      type: 'list',
-      allowBlank: false,
-      showErrorMessage: true,
-      errorStyle: 'error',
-      errorTitle: 'Jenis Tidak Sah / Invalid Type',
-      error: `Sila pilih jenis daripada dropdown (${jenisCsv}).`,
-      formulae: [`"${jenisCsv}"`],
-    };
-
-    // Column D: KATEGORI / CATEGORY (strict dropdown)
-    ws.getCell(rowIdx, 4).dataValidation = {
       type: 'list',
       allowBlank: false,
       showErrorMessage: true,
@@ -355,16 +334,16 @@ const downloadTemplate = async (workshop?: string, lang: 'ms' | 'en' = 'ms') => 
       formulae: [`"${categoryCsv}"`],
     };
 
-    // Column H: UNIT (dropdown with custom values allowed)
-    ws.getCell(rowIdx, 8).dataValidation = {
+    // Column F: UNIT (dropdown with custom values allowed)
+    ws.getCell(rowIdx, 6).dataValidation = {
       type: 'list',
       allowBlank: true,
       showErrorMessage: false,
       formulae: [`"${unitCsv}"`],
     };
 
-    // Column I: STATUS (helpful dropdown)
-    ws.getCell(rowIdx, 9).dataValidation = {
+    // Column G: STATUS (helpful dropdown)
+    ws.getCell(rowIdx, 7).dataValidation = {
       type: 'list',
       allowBlank: true,
       showErrorMessage: false,
@@ -375,8 +354,8 @@ const downloadTemplate = async (workshop?: string, lang: 'ms' | 'en' = 'ms') => 
   // Instruction / Reference sheet
   const guideSheet = workbook.addWorksheet('Panduan & Instructions');
   guideSheet.columns = [
-    { header: 'Medan / Field', width: 24 },
-    { header: 'Peraturan / Rules (BM & EN)', width: 72 },
+    { header: 'Medan / Field', width: 22 },
+    { header: 'Peraturan / Rules (BM & EN)', width: 68 },
   ];
   const guideHeader = guideSheet.getRow(1);
   guideHeader.height = 22;
@@ -387,15 +366,13 @@ const downloadTemplate = async (workshop?: string, lang: 'ms' | 'en' = 'ms') => 
   });
 
   const guideRows: [string, string][] = [
-    ['BIL / NO.', 'Nombor urutan baris (cth: 1, 2, 3...). / Row sequence number.'],
-    ['NAMA ALATAN / ITEM NAME', 'Nama penuh alatan atau bahan (wajib diisi). / Full item or material name (required).'],
-    ['JENIS / TYPE', 'Pilih daripada dropdown: Peralatan / Bahan Habis Guna (atau Equipment / Consumable). / Select from dropdown.'],
-    ['KATEGORI / CATEGORY', 'Pilih kod kategori daripada dropdown pada lajur D (wajib sah). / Select a valid category code from column D dropdown (strict).'],
-    ['KEDUDUKAN / LOCATION', 'Lokasi rak atau stor simpanan (cth: Rak Logam 1). / Rack or storage location.'],
-    ['BAKI STOK / STOCK', 'Nombor bulat kuantiti stok semasa (cth: 4). / Whole number for current stock quantity.'],
-    ['HAD STOK MIN / MIN STOCK', 'Nombor bulat had stok minima amaran (lalai: 5). / Minimum stock threshold for low-stock alerts (default: 5).'],
+    ['BIL', 'Nombor urutan baris (cth: 1, 2, 3...). / Row sequence number.'],
+    ['NAMA ALATAN', 'Nama penuh alatan atau bahan (wajib diisi). / Full item or material name (required).'],
+    ['KATEGORI', 'Pilih kod kategori daripada dropdown pada lajur C (wajib sah). / Select a valid category code from the dropdown in column C (strict).'],
+    ['KEDUDUKAN', 'Lokasi rak atau stor simpanan (cth: Rak Logam 1). / Rack or storage location.'],
+    ['BAKI STOK', 'Nombor bulat kuantiti stok semasa (cth: 4). / Whole number for current stock quantity.'],
     ['UNIT', 'Pilih daripada dropdown (unit, set, kotak, pcs, meter, liter, botol, gulung, batang, pasang) atau taip unit lain jika perlu. / Select from dropdown or type custom unit.'],
-    ['STATUS', 'Pilihan rujukan sahaja (dikira automatik oleh sistem). / Optional reference status (auto-calculated on import).'],
+    ['STATUS', 'Pilihan: Tersedia, Stok Rendah, atau Kehabisan Stok. / Optional status label.'],
     ['', ''],
     ['Kod Kategori / Category Codes', 'Rujukan Penuh / Full Reference'],
     ...Array.from(mergedCatEntries.entries()).map(([code, label]): [string, string] => [code, label]),
@@ -487,7 +464,7 @@ const KategoriBadge: React.FC<{ value: string }> = ({ value }) => {
 // ─── Main Component ───────────────────────────────────────────────────────────
 
 export const ExcelImportModal: React.FC<ExcelImportModalProps> = ({ onClose }) => {
-  const { t, lang } = useLanguage();
+  const { t } = useLanguage();
   const { addItem, updateItem, items, user } = useInventory();
 
   const existingItems = useMemo(() => {
@@ -968,7 +945,7 @@ export const ExcelImportModal: React.FC<ExcelImportModalProps> = ({ onClose }) =
             <button
               className="btn btn-outline"
               style={{ fontSize: '0.75rem', padding: '0.4rem 0.85rem', display: 'flex', alignItems: 'center', gap: '0.4rem', whiteSpace: 'nowrap' }}
-              onClick={() => downloadTemplate(user?.workshop, lang)}
+              onClick={() => downloadTemplate(user?.workshop)}
               title="Muat turun fail template Excel dengan header rasmi"
             >
               ⬇️ {t('import_download_template')}
@@ -1008,8 +985,7 @@ export const ExcelImportModal: React.FC<ExcelImportModalProps> = ({ onClose }) =
                 <h3 className="import-dropzone-title">Seret &amp; Lepas Fail Excel di Sini</h3>
                 <p className="import-dropzone-sub">atau klik untuk pilih fail (.xlsx / .xls)</p>
                 <div className="import-dropzone-hint">
-                  <strong>{lang === 'en' ? 'Official Template Headers:' : 'Header Rasmi Template:'}</strong>{' '}
-                  {getTemplateHeaders(lang).join(' · ')}
+                  <strong>Header Rasmi Template:</strong> BIL · NAMA ALATAN · KATEGORI · KEDUDUKAN · BAKI STOK · UNIT · STATUS
                 </div>
               </div>
             )}

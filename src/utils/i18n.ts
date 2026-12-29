@@ -259,12 +259,9 @@ export const translations = {
     // Table Headers
     th_no: 'BIL',
     th_item_name: 'NAMA ALATAN',
-    th_type: 'JENIS',
     th_category: 'KATEGORI',
     th_location: 'KEDUDUKAN',
     th_stock: 'BAKI STOK',
-    th_min_stock: 'HAD STOK MIN',
-    th_unit: 'UNIT',
     th_status: 'STATUS',
     th_actions: 'TINDAKAN',
 
@@ -648,12 +645,9 @@ export const translations = {
     // Table Headers
     th_no: 'NO.',
     th_item_name: 'ITEM NAME',
-    th_type: 'TYPE',
     th_category: 'CATEGORY',
     th_location: 'LOCATION',
     th_stock: 'STOCK',
-    th_min_stock: 'MIN STOCK',
-    th_unit: 'UNIT',
     th_status: 'STATUS',
     th_actions: 'ACTIONS',
 

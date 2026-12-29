@@ -644,139 +644,43 @@ export const DashboardPage: React.FC = () => {
   };
 
   const handleExportExcel = async () => {
-    const ExcelJSModule = await import('exceljs');
-    const ExcelJS = ExcelJSModule.default ?? ExcelJSModule;
-    const workbook = new ExcelJS.Workbook();
-    workbook.creator = 'KV Inventori';
-    workbook.created = new Date();
-
-    const isEn = lang === 'en';
-    const headers = isEn
-      ? ['NO.', 'ITEM NAME', 'TYPE', 'CATEGORY', 'LOCATION', 'STOCK', 'MIN STOCK', 'UNIT', 'STATUS']
-      : ['BIL', 'NAMA ALATAN', 'JENIS', 'KATEGORI', 'KEDUDUKAN', 'BAKI STOK', 'HAD STOK MIN', 'UNIT', 'STATUS'];
-
-    const ws = workbook.addWorksheet('Inventori', {
-      views: [{ state: 'frozen', ySplit: 1 }],
-    });
-
-    ws.columns = [
-      { header: headers[0], key: 'bil', width: 8 },
-      { header: headers[1], key: 'nama', width: 34 },
-      { header: headers[2], key: 'jenis', width: 20 },
-      { header: headers[3], key: 'kategori', width: 16 },
-      { header: headers[4], key: 'kedudukan', width: 20 },
-      { header: headers[5], key: 'baki', width: 13 },
-      { header: headers[6], key: 'hadMin', width: 15 },
-      { header: headers[7], key: 'unit', width: 14 },
-      { header: headers[8], key: 'status', width: 18 },
-    ];
-
-    const headerRow = ws.getRow(1);
-    headerRow.height = 24;
-    headerRow.eachCell((cell) => {
-      cell.font = { bold: true, color: { argb: 'FFFFFFFF' }, size: 11 };
-      cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF1E293B' } };
-      cell.alignment = { vertical: 'middle', horizontal: 'center' };
-      cell.border = { bottom: { style: 'medium', color: { argb: 'FF0F766E' } } };
-    });
-
-    searchedItems.forEach((item, index) => {
+    const XLSX = await import('xlsx');
+    const rows = searchedItems.map((item, index) => {
       const skuPrefix = item.sku.split('-')[0].toUpperCase();
       const kategoriCode = skuPrefix || (item.kategori === 'peralatan' ? 'AT' : 'AK');
-      const jenisLabel = item.kategori === 'peralatan'
-        ? (isEn ? 'Equipment' : 'Peralatan')
-        : (isEn ? 'Consumable' : 'Bahan Habis Guna');
-
-      let statusStr = isEn ? 'Available' : 'Tersedia';
+      
+      let statusStr = 'Tersedia';
       if (item.quantity === 0) {
-        statusStr = isEn ? 'Out of Stock' : 'Kehabisan Stok';
+        statusStr = 'Kehabisan Stok';
       } else if (item.quantity <= item.stokMinima) {
-        statusStr = isEn ? 'Low Stock' : 'Stok Rendah';
+        statusStr = 'Stok Rendah';
       }
 
-      const added = ws.addRow([
-        index + 1,
-        item.name,
-        jenisLabel,
-        kategoriCode,
-        item.location || '—',
-        item.quantity,
-        item.stokMinima,
-        item.unit,
-        statusStr,
-      ]);
-
-      added.eachCell((cell, colNumber) => {
-        cell.alignment = {
-          vertical: 'middle',
-          horizontal: colNumber === 1 || colNumber === 6 || colNumber === 7 ? 'center' : 'left',
-        };
-      });
+      return {
+        'BIL': index + 1,
+        'NAMA ALATAN': item.name,
+        'KATEGORI': kategoriCode,
+        'KEDUDUKAN': item.location || '—',
+        'BAKI STOK': item.quantity,
+        'UNIT': item.unit,
+        'STATUS': statusStr
+      };
     });
 
-    // Auto-fit column widths based on exported data
-    ws.columns.forEach((col) => {
-      let maxLen = String(col.header || '').length;
-      col.eachCell?.({ includeEmpty: false }, (cell) => {
-        const len = String(cell.value ?? '').length;
-        if (len > maxLen) maxLen = len;
-      });
-      col.width = Math.max(col.width || 10, Math.min(maxLen + 4, 48));
+    const worksheet = XLSX.utils.json_to_sheet(rows);
+
+    const maxLens = Object.keys(rows[0] || {}).map(key => {
+      const headerLen = key.length;
+      const colValuesLen = rows.map(row => String((row as any)[key] || '').length);
+      return Math.max(headerLen, ...colValuesLen);
     });
+    worksheet['!cols'] = maxLens.map(len => ({ wch: Math.max(len + 3, 10) }));
 
-    // Native Excel Data Validation dropdowns for JENIS/TYPE, KATEGORI/CATEGORY, UNIT
-    const jenisCsv = isEn ? 'Equipment,Consumable' : 'Peralatan,Bahan Habis Guna';
-    const catCodes = Array.from(
-      new Set([
-        ...workshopCategories.map(c => c.code.toUpperCase()),
-        ...searchedItems.map(i => i.sku.split('-')[0].toUpperCase()).filter(Boolean),
-        'AT', 'ATE', 'AU', 'AKT', 'AK', 'KGM', 'AKE', 'ME', 'MKE', 'AUE', 'UE', 'KE', 'ICT',
-      ])
-    );
-    const categoryCsv = catCodes.join(',');
-    const unitCsv = 'unit,set,kotak,pcs,meter,liter,botol,gulung,batang,pasang,roll,tong,biji,keping';
-    const maxDropdownRow = Math.max(searchedItems.length + 50, 500);
+    const workbook = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(workbook, worksheet, 'Inventori');
 
-    for (let rowIdx = 2; rowIdx <= maxDropdownRow; rowIdx++) {
-      ws.getCell(rowIdx, 3).dataValidation = {
-        type: 'list',
-        allowBlank: false,
-        showErrorMessage: true,
-        errorStyle: 'error',
-        errorTitle: 'Jenis Tidak Sah / Invalid Type',
-        error: `Sila pilih jenis daripada dropdown (${jenisCsv}).`,
-        formulae: [`"${jenisCsv}"`],
-      };
-      ws.getCell(rowIdx, 4).dataValidation = {
-        type: 'list',
-        allowBlank: false,
-        showErrorMessage: true,
-        errorStyle: 'error',
-        errorTitle: 'Kategori Tidak Sah / Invalid Category',
-        error: `Sila pilih kod kategori daripada dropdown (${categoryCsv}).`,
-        formulae: [`"${categoryCsv}"`],
-      };
-      ws.getCell(rowIdx, 8).dataValidation = {
-        type: 'list',
-        allowBlank: true,
-        showErrorMessage: false,
-        formulae: [`"${unitCsv}"`],
-      };
-    }
-
-    const buffer = await workbook.xlsx.writeBuffer();
-    const blob = new Blob([buffer], {
-      type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-    });
-    const url = URL.createObjectURL(blob);
     const todayStr = new Date().toISOString().split('T')[0];
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `Laporan_Inventori_KV_${todayStr}.xlsx`;
-    document.body.appendChild(a);
-    a.click();
-    document.body.removeChild(a);
-    URL.revokeObjectURL(url);
+    XLSX.writeFile(workbook, `Laporan_Inventori_KV_${todayStr}.xlsx`);
   };
 
   const handleExportPDF = async () => {
@@ -2132,12 +2036,9 @@ export const DashboardPage: React.FC = () => {
                     <tr>
                       <th style={{ width: '48px', textAlign: 'center' }}>{t('th_no')}</th>
                       <th>{t('th_item_name')}</th>
-                      <th>{t('th_type')}</th>
                       <th>{t('th_category')}</th>
                       <th>{t('th_location')}</th>
                       <th>{t('th_stock')}</th>
-                      <th>{t('th_min_stock')}</th>
-                      <th>{t('th_unit')}</th>
                       <th>{t('th_status')}</th>
                       <th style={{ textAlign: 'right' }}>{t('th_actions')}</th>
                     </tr>
@@ -2188,44 +2089,7 @@ export const DashboardPage: React.FC = () => {
                             </div>
                           </td>
 
-                          {/* 3. JENIS */}
-                          <td>
-                            {item.kategori === 'peralatan' ? (
-                              <span style={{
-                                display: 'inline-flex',
-                                alignItems: 'center',
-                                gap: '0.25rem',
-                                fontSize: '0.72rem',
-                                fontWeight: 700,
-                                padding: '0.2rem 0.55rem',
-                                borderRadius: '999px',
-                                background: 'rgba(99, 102, 241, 0.14)',
-                                color: '#a5b4fc',
-                                border: '1px solid rgba(99, 102, 241, 0.28)',
-                                whiteSpace: 'nowrap',
-                              }}>
-                                {lang === 'en' ? 'Equipment' : 'Peralatan'}
-                              </span>
-                            ) : (
-                              <span style={{
-                                display: 'inline-flex',
-                                alignItems: 'center',
-                                gap: '0.25rem',
-                                fontSize: '0.72rem',
-                                fontWeight: 700,
-                                padding: '0.2rem 0.55rem',
-                                borderRadius: '999px',
-                                background: 'rgba(34, 211, 238, 0.12)',
-                                color: '#22d3ee',
-                                border: '1px solid rgba(34, 211, 238, 0.28)',
-                                whiteSpace: 'nowrap',
-                              }}>
-                                {lang === 'en' ? 'Consumable' : 'Bahan Habis Guna'}
-                              </span>
-                            )}
-                          </td>
-
-                          {/* 4. KATEGORI badge */}
+                          {/* 3. KATEGORI badge */}
                           <td>
                             <span
                               title={categoryTooltip}
@@ -2247,7 +2111,7 @@ export const DashboardPage: React.FC = () => {
                             </span>
                           </td>
 
-                          {/* 5. KEDUDUKAN */}
+                          {/* 4. KEDUDUKAN */}
                           <td>
                             <span style={{
                               display: 'inline-flex',
@@ -2264,7 +2128,7 @@ export const DashboardPage: React.FC = () => {
                             </span>
                           </td>
 
-                          {/* 6. BAKI STOK */}
+                          {/* 5. BAKI STOK */}
                           <td>
                             <span style={{ fontWeight: 700, fontSize: '1rem', color: item.quantity === 0 ? 'var(--danger)' : item.quantity <= item.stokMinima ? 'var(--warning)' : 'var(--text-primary)' }}>
                               {item.quantity}
@@ -2272,19 +2136,10 @@ export const DashboardPage: React.FC = () => {
                             <span style={{ color: 'var(--text-muted)', fontSize: '0.78rem', margin: '0 0.2rem' }}>
                               / {item.totalQuantity}
                             </span>
+                            <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>{item.unit}</span>
                           </td>
 
-                          {/* 7. HAD STOK MIN */}
-                          <td style={{ fontWeight: 600, color: 'var(--text-secondary)', fontSize: '0.88rem' }}>
-                            {item.stokMinima}
-                          </td>
-
-                          {/* 8. UNIT */}
-                          <td style={{ color: 'var(--text-secondary)', fontSize: '0.85rem' }}>
-                            {item.unit}
-                          </td>
-
-                          {/* 9. STATUS */}
+                          {/* 6. STATUS */}
                           <td>
                             {item.quantity === 0 ? (
                               <span className="badge-status out">{t('inv_status_out')}</span>
